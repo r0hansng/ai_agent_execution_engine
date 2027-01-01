@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..core.exceptions import AppError
+from ..observability.logging import bind_context, unbind_context
 
 logger = logging.getLogger("app.errors")
 
@@ -102,6 +103,7 @@ class RequestIDMiddleware:
         request_id = resolve_request_id(incoming)
         scope["request_id"] = request_id
         token = request_id_ctx.set(request_id)
+        bind_context(request_id=request_id)
 
         async def send_with_header(message: dict[str, Any]) -> None:
             if message.get("type") == "http.response.start":
@@ -116,6 +118,7 @@ class RequestIDMiddleware:
         try:
             await self.app(scope, receive, send_with_header)
         finally:
+            unbind_context("request_id")
             request_id_ctx.reset(token)
 
 

@@ -48,6 +48,12 @@ class AgentRepository:
         agents = list(result.scalars().all())
         return agents, int(total or 0)
 
+    async def count_for_user(self, user_id: uuid.UUID) -> int:
+        total = await self.session.scalar(
+            select(func.count()).select_from(Agent).where(Agent.user_id == user_id)
+        )
+        return int(total or 0)
+
     async def delete(self, agent: Agent) -> None:
         await self.session.delete(agent)
         await self.session.flush()

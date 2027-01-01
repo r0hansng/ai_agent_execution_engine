@@ -24,6 +24,7 @@ from ..llm.errors import LLMProviderError
 from ..models.base import utc_now
 from ..models.execution import ExecutionStep
 from ..models.message import ExecutionMessage
+from ..observability.logging import bind_context, unbind_context
 from ..repositories.execution_repo import ExecutionRepository
 from ..tools.base import ToolContext
 from ..tools.registry import ToolRegistry
@@ -114,6 +115,7 @@ class ExecutionExecutor:
         config: AgentRunConfig,
         task: str,
     ) -> None:
+        bind_context(execution_id=str(execution_id), user_id=str(user_id))
         await self._mark_running(execution_id)
 
         sink = DatabaseTraceSink(self._session_factory, execution_id)
@@ -137,10 +139,12 @@ class ExecutionExecutor:
         except Exception as exc:
             duration_ms = int((time.monotonic() - started) * 1000)
             await self._finish_failure(execution_id, exc, duration_ms, orchestrator.state)
+            unbind_context("execution_id", "user_id")
             return
 
         duration_ms = int((time.monotonic() - started) * 1000)
         await self._finish_success(execution_id, outcome, duration_ms)
+        unbind_context("execution_id", "user_id")
 
     # ------------------------------------------------------------------ #
     # Status persistence

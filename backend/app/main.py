@@ -14,10 +14,12 @@ from .api.deps import async_session_factory, engine
 from .api.errors import register_error_handling
 from .api.routes import agents as agents_routes
 from .api.routes import auth as auth_routes
+from .api.routes import dashboard as dashboard_routes
 from .api.routes import executions as executions_routes
 from .api.routes import health
 from .api.routes import tools as tools_routes
 from .core.config import get_settings
+from .observability.logging import configure_logging
 from .services.tool_service import ToolService
 
 logger = logging.getLogger("app.startup")
@@ -41,6 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_level)
 
     app = FastAPI(
         title="AI Agent Execution Engine API",
@@ -71,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(agents_routes.router, prefix="/api/v1")
     app.include_router(tools_routes.router, prefix="/api/v1")
     app.include_router(executions_routes.router, prefix="/api/v1")
+    app.include_router(dashboard_routes.router, prefix="/api/v1")
 
     @app.get("/", include_in_schema=False)
     async def root() -> dict[str, str]:

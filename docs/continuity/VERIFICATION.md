@@ -140,3 +140,30 @@ unless noted. This is evidence, not a changelog.
 - Reusing the request-scoped session after the engine run (`expire_all` + `get`) raised SQLAlchemy `MissingGreenlet` during pool pre-ping. Fixed by reading the final execution in a fresh short `session_factory()` session; reinforces the no-long-transaction rule.
 
 **Conclusion:** Phase 05 exit criteria met — multi-step calculator run persists executions/steps/messages. Proceed to Phase 06.
+
+---
+
+## Phase 06 — Reliability, guardrails & idempotency (2027-01-01)
+
+**Commit:** `1f0b2af15cba57a2db80cb4a0f06471f9d3cb7d3` (tag `phase-06`).
+
+- Added `tests/unit/test_guardrails.py` (14): retry success/exhaustion/non-retryable/deadline/on-retry; secret redaction (sk/Bearer/api_key); preview truncation; token-budget honesty with `None` usage; deadline check; tool policy unknown/disallowed/bad-args (asserts secret values not echoed); slow-tool timeout cancellation + recovery.
+- Added `tests/integration/test_execution_reliability.py` (2): `Idempotency-Key` replay returns the same id without a second provider run (and a different key creates a new run); two `asyncio.gather` concurrent executions via a routing provider keep 5 messages / 4 steps each with no cross-contamination (10 messages / 8 steps total).
+- `uv run pytest` → **128 passed**.
+
+**Conclusion:** Phase 06 exit criteria met.
+
+---
+
+## Phase 07 — Observability, structured logging & dashboard (2027-01-01)
+
+**Commit:** tag `phase-07` (SHA in STATUS after checkpoint).
+
+- `observability/logging.py`: structlog JSON renderer with `merge_contextvars`, ISO UTC timestamps, stdlib `app.*` logger routed through `ProcessorFormatter`; `bind/unbind/clear` helpers. Verified output: `{"event":..., "request_id":..., "execution_id":..., "level":"info", ...}`.
+- `observability/tracer.py`: `preview`, `elapsed_ms`, `safe_message`, `step_fields` (bounded + redacted) — no engine/ORM import (observability stays lower-level).
+- Request-id middleware binds `request_id`; executor binds `execution_id`/`user_id` and unbinds on finish.
+- `GET /api/v1/dashboard/summary`: real per-user counts (total/completed/failed/timed_out), `agent_count`, recent 5 `ExecutionOut`; repo `status_counts` + `count_for_user`.
+- `tests/integration/test_dashboard_api.py` (3): 401, empty zeros, completed+failed aggregate with newest-first recent.
+- `uv run ruff check .` + format check clean; `uv run pytest` → **131 passed in ~6.4s**.
+
+**Conclusion:** Backend Phases 00–07 complete and fully offline-tested. Proceed to Phase 08 (frontend).

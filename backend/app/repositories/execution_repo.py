@@ -77,6 +77,15 @@ class ExecutionRepository:
         )
         return list(result.scalars().all()), int(total or 0)
 
+    async def status_counts(self, user_id: uuid.UUID) -> dict[str, int]:
+        """Return ``{status: count}`` for one user's executions."""
+        result = await self.session.execute(
+            select(Execution.status, func.count())
+            .where(Execution.user_id == user_id)
+            .group_by(Execution.status)
+        )
+        return {status: int(count) for status, count in result.all()}
+
     async def delete(self, execution: Execution) -> None:
         await self.session.delete(execution)
         await self.session.flush()

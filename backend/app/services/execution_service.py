@@ -123,9 +123,7 @@ class ExecutionService:
         # row in a fresh short session rather than reusing the request session
         # that was idle across the LLM/tool awaits.
         async with self.session_factory() as read_session:
-            final = await ExecutionRepository(read_session).get(
-                execution.id, user_id
-            )
+            final = await ExecutionRepository(read_session).get(execution.id, user_id)
         if final is None:  # pragma: no cover - defensive
             raise ResourceNotFoundError("Execution not found after run.")
         return execution_to_out(final)

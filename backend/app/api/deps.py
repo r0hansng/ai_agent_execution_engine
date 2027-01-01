@@ -21,10 +21,29 @@ from sqlalchemy.ext.asyncio import (
 from ..core.config import get_settings
 from ..core.exceptions import AuthenticationError
 from ..core.security import decode_access_token
+from ..llm.base import BaseLLMProvider
+from ..llm.fake_provider import FakeLLMProvider
+from ..llm.openai_provider import OpenAIProvider
 from ..models.user import User
 from ..repositories.user_repo import UserRepository
 
 settings = get_settings()
+
+# Process-wide provider singleton (reuses the AsyncOpenAI connection pool).
+_provider: BaseLLMProvider | None = None
+
+
+def get_llm_provider() -> BaseLLMProvider:
+    """Return the configured LLM provider.
+
+    Tests override this dependency with a scripted
+    :class:`FakeLLMProvider` via ``app.dependency_overrides``.
+    """
+    global _provider
+    if _provider is None:
+        _provider = FakeLLMProvider() if settings.llm_provider == "fake" else OpenAIProvider()
+    return _provider
+
 
 # One engine per process; connections are pooled, not transactions.
 engine = create_async_engine(

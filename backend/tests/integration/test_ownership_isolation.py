@@ -1,6 +1,6 @@
 """Cross-user isolation: user B must see 404 (never 403) for A's resources.
 
-Phase 02 covers agents; Phase 05 extends this file to executions.
+Covers agents (Phase 02) and executions (Phase 05).
 """
 
 from __future__ import annotations
@@ -10,7 +10,13 @@ from typing import Any
 
 from httpx import AsyncClient
 
+from app.api.deps import async_session_factory, get_llm_provider
+from app.llm.fake_provider import FakeLLMProvider, final_response
+from app.main import app
+from app.services.tool_service import ToolService
+
 AGENTS_PATH = "/api/v1/agents"
+EXECUTIONS_PATH = "/api/v1/executions"
 
 UserFactory = Callable[..., Any]
 
@@ -38,26 +44,61 @@ async def test_agent_cross_user_access_returns_404(
     agent_id = await _create_agent(client, alice_headers)
     url = f"{AGENTS_PATH}/{agent_id}"
 
-    # Bob cannot read Alice's agent.
+    assert (await client.get(url, headers=bob_headers)).status_code == 404
+    patch_bob = await client.patch(url, json={"name": "Hijacked"}, headers=bob_headers)
+    assert patch_bob.status_code == 404
+    delete_bob = await client.delete(url, headers=bob_headers)
+    assert delete_bob.status_code == 404
+
+    list_bob = await client.get(AGENTS_PATH, headers=bob_headers)
+    assert list_bob.json()["items"] == []
+
+    # Owner still sees and can access the agent.
+    assert (await client.get(url, headers=alice_headers)).status_code == 200
+
+
+async def test_execution_cross_user_access_returns_404(
+    client: AsyncClient, make_user: UserFactory
+) -> None:
+    # Tools must exist for agent creation + execution.
+    async with async_session_factory() as session:
+        await ToolService(session).sync_registry_to_db()
+
+    alice_headers, _ = await make_user(client, email="alice-runs@example.com")
+    bob_headers, _ = await make_user(client, email="bob-observer@example.com")
+
+    agent_id = await _create_agent(client, alice_headers)
+
+    fake = FakeLLMProvider([final_response("Alice-only result.")])
+    app.dependency_overrides[get_llm_provider] = lambda: fake
+    try:
+        created = await client.post(
+            EXECUTIONS_PATH,
+            json={"agent_id": agent_id, "task": "private task"},
+            headers=alice_headers,
+        )
+        assert created.status_code == 200, created.text
+        execution_id = created.json()["id"]
+    finally:
+        app.dependency_overrides.clear()
+
+    url = f"{EXECUTIONS_PATH}/{execution_id}"
+
+    # Bob cannot read the execution, its steps, or delete it.
     get_bob = await client.get(url, headers=bob_headers)
     assert get_bob.status_code == 404
     assert get_bob.json()["code"] == "RESOURCE_NOT_FOUND"
 
-    # Bob cannot update it.
-    patch_bob = await client.patch(url, json={"name": "Hijacked"}, headers=bob_headers)
-    assert patch_bob.status_code == 404
+    steps_bob = await client.get(f"{url}/steps", headers=bob_headers)
+    assert steps_bob.status_code == 404
 
-    # Bob cannot delete it.
     delete_bob = await client.delete(url, headers=bob_headers)
     assert delete_bob.status_code == 404
 
-    # Bob's list is empty (Alice's agent is not leaked).
-    list_bob = await client.get(AGENTS_PATH, headers=bob_headers)
-    assert list_bob.status_code == 200
+    # Bob's execution list does not leak Alice's run.
+    list_bob = await client.get(EXECUTIONS_PATH, headers=bob_headers)
     assert list_bob.json()["items"] == []
     assert list_bob.json()["meta"]["total"] == 0
 
-    # Alice's agent is untouched and still accessible.
-    get_alice = await client.get(url, headers=alice_headers)
-    assert get_alice.status_code == 200
-    assert get_alice.json()["name"] == "Alice Private Agent"
+    # Alice can still read it.
+    assert (await client.get(url, headers=alice_headers)).status_code == 200

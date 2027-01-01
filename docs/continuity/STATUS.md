@@ -5,11 +5,11 @@
 
 ## Current State
 
-- **Active phase:** `PHASE 05 — Execution Persistence & Core Execution Engine`
-- **Phase 04:** ✅ **VERIFIED** (tool contract/registry/3 safe tools + startup sync; tag `phase-04`)
-- **Next action:** Execution/message models + migration `0003`, lifecycle state machine, state, pure orchestrator, execution repo, executor, execution service/routes, engine + API tests.
+- **Active phase:** `PHASE 06 — Reliability, Guardrails & Idempotency`
+- **Phase 05:** ✅ **VERIFIED** (execution persistence + pure engine + executor + API; tag `phase-05`)
+- **Next action:** Dedicated guardrail tests, idempotency-key replay test, concurrent-run isolation test; verify timeout/retry/redaction/budget.
 - **Blocker:** None.
-- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0002`; dev `tools` table seeded with 3 built-ins. Root `.env` present.
+- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0003`; dev `tools` seeded. Root `.env` present (`LLM_PROVIDER=fake`, default fake has no script — use tests/override for runs).
 
 ## Phase Tracker
 
@@ -19,8 +19,9 @@
 | 01 | DB foundation, auth & ownership | ✅ VERIFIED | `c3e5447` · tag `phase-01` | ruff ✅ · **25 passed** ✅ · `alembic upgrade head` ✅ · live auth flow ✅ |
 | 02 | Agent CRUD + tool metadata tables | ✅ VERIFIED | `38e7074` · tag `phase-02` | ruff ✅ · **48 passed** ✅ · migration `0002` no-drift ✅ |
 | 03 | LLM provider abstraction | ✅ VERIFIED | `c196b7c` · tag `phase-03` | ruff ✅ · **63 passed** (+15 provider) ✅ |
-| 04 | Tool contract, registry, built-in tools | ✅ VERIFIED | tag `phase-04` (sha in VERIFICATION) | ruff ✅ · **90 passed** (+27 tool/registry/tools-api) ✅ · live sync ✅ |
-| 05 | Execution persistence + core engine | ⏳ NOT_STARTED | — | — |
+| 04 | Tool contract, registry, built-in tools | ✅ VERIFIED | `a0fd43b` · tag `phase-04` | ruff ✅ · **90 passed** (+27 tool/registry/tools-api) ✅ · live sync ✅ |
+| 05 | Execution persistence + core engine | ✅ VERIFIED | tag `phase-05` (sha in VERIFICATION) | ruff ✅ · **112 passed** (+22 engine/execution) ✅ · migration `0003` no-drift ✅ |
+| 06 | Reliability, guardrails, idempotency | ⏳ NOT_STARTED | — | — |
 | 05 | Execution persistence + core engine | ⏳ NOT_STARTED | — | — |
 | 06 | Reliability, guardrails, idempotency | ⏳ NOT_STARTED | — | — |
 | 07 | Observability + dashboard summary | ⏳ NOT_STARTED | — | — |
@@ -49,9 +50,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest                                # integration auto-migrates test DB
 ```
 
-## Last Handoff Note (Phase 04)
+## Last Handoff Note (Phase 05)
 
-- Added `tools/base.py` (`ToolContext` frozen dataclass + `BaseTool` schema export), `tools/registry.py` (`ToolRegistry`, duplicate guard, `schemas_for`, process `tool_registry` with 3 built-ins), and `implementations/{calculator,date_time,text_file_reader}.py` (no eval; finite checks; tz validation; per-user path containment + extension/size/output caps).
-- Added `schemas/tool.py`, `ToolService` (registry reads + `sync_registry_to_db`), `/api/v1/tools` 2 endpoints; `main.lifespan` now syncs tool metadata in a short session (failures logged, don't kill liveness).
-- Tests: `test_tool_registry.py` (5), `test_tools.py` (18), `test_tools_api.py` (4). Full suite **90 passed**; live server synced 3 rows to dev `tools`.
-- **Next:** Phase 05 — the core engine. See `HANDOFF.md` for model columns, orchestrator callback/persistence design, and required tests.
+- Added `models/execution.py` (`Execution` partial-unique idempotency index + desc indexes; `ExecutionStep` unique seq) and `models/message.py` (`ExecutionMessage` unique seq); migration `0003` (no drift).
+- Added `engine/lifecycle.py` (StrEnum state machine), `engine/state.py` (`AgentRunConfig`, `ExecutionState`, `StepRecord`, `TraceSink`, `InMemoryTraceSink`), `guardrails/{limits,tool_policy,retry,output_sanitizer}.py`, pure `engine/orchestrator.py` (deadline, budget, retry, sequential multi-tool, policy blocks, bounded previews), `engine/executor.py` (`DatabaseTraceSink` + terminal mapping in short sessions), `ExecutionRepository`, `ExecutionService`, `/api/v1/executions` 5 endpoints, provider dependency override seam.
+- Tests: `test_lifecycle.py` (4), `test_orchestrator.py` (10), `test_executions_api.py` (7), execution ownership (1). Full suite **112 passed**.
+- **Key fix:** after the engine run, read the final execution in a FRESH short session (reusing the idle request session across awaits caused a pool-ping `MissingGreenlet`).
+- **Next:** Phase 06 — guardrail unit tests, idempotency replay, concurrent isolation. See `HANDOFF.md`.

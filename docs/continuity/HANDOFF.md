@@ -2,46 +2,45 @@
 
 > Overwrite at end of every session/phase.
 
-**Updated:** 2027-01-01 · **Phase:** 03 VERIFIED → starting 04 · **Branch:** `main`
+**Updated:** 2027-01-01 · **Phase:** 05 VERIFIED → starting 06 · **Branch:** `main`
 
-## Completed (Phase 03)
+## Completed (Phase 05)
 
-- `app/llm/schemas.py`, `base.py`, `errors.py`, `openai_provider.py`, `fake_provider.py`.
-- Engine control errors added to `core/exceptions.py`.
-- `tests/unit/test_openai_provider.py` (15). Full suite **63 passed**.
+- Execution/step/message models + migration `0003`; lifecycle state machine; engine state + sink protocol; guardrails modules; pure orchestrator; DB sink + executor; execution repo/service/routes; provider DI seam.
+- Tests: lifecycle 4, orchestrator 10, executions API 7, execution ownership 1. Full suite **112 passed**.
 
-## Verification
+## Critical architecture facts (do not break)
 
-- `uv run ruff check . && ruff format --check .` clean; `uv run pytest` → 63 passed.
-- OpenAI provider tested with injected stub `AsyncOpenAI` client; zero network. Error translation verified for rate-limit/timeout/connection/auth/5xx/context-length/bad-request.
+- The orchestrator (`app/engine/orchestrator.py`) has **zero** FastAPI/SQLAlchemy imports; persistence is via `TraceSink`.
+- **Never reuse the request-scoped DB session across the engine run.** The service commits the queued execution, the executor writes via independent `async_session_factory()` short sessions, and the final read uses another fresh session. Reusing the idle request session caused `MissingGreenlet` on pool pre-ping.
+- Tests force `DATABASE_URL=agent_engine_test` in root `tests/conftest.py` BEFORE app import; integration conftest runs `alembic upgrade head` in a session-scoped subprocess and truncates all tables per test. Session-scoped asyncio loop is set in pyproject.
+- Provider is injected via `app.api.deps.get_llm_provider`; tests override it with a scripted `FakeLLMProvider` and clear `app.dependency_overrides`.
+- Agent tool names come from the `tools` table; call `ToolService(session).sync_registry_to_db()` in integration setup (ASGI client does not run lifespan).
 
-## Exact next action — PHASE 04 (in order)
+## Exact next action — PHASE 06 (tests + idempotency + concurrency)
 
-1. `app/tools/base.py`:
-   - `ToolContext` Pydantic/frozen dataclass with `user_id: UUID`, `execution_id: UUID`, `upload_dir: Path` (read-only). NO session/request.
-   - `ToolResult`? Plan uses dict return; define `ToolResult` TypedDict/dataclass `{ok: bool, output: dict, error: str|None}` OR tools return plain dict and exceptions signal errors. The orchestrator expects dict output. Define `BaseTool` ABC: class attrs `name: str`, `description: str`, `args_schema: type[BaseModel]` (with `model_config = ConfigDict(extra="forbid")` on each schema), `timeout_seconds: int = 10`, `retry_safe: bool = False`; abstract `async execute(self, arguments: BaseModel, context: ToolContext) -> dict[str, Any]`. Add helper `json_schema()` returning the OpenAI function schema and `parameters_schema()` = args_schema.model_json_schema().
-2. `app/tools/registry.py`: `ToolRegistry` with `register` (duplicate `DuplicateToolError` — add to core/exceptions or tools/base), `get`, `list_tools`, `schemas_for(names)` → `[{"type":"function","function":{"name","description","parameters"}}]`, `public_metadata(tool)` → `ToolPublicMetadata` schema (Phase04 schema). Provide a process-wide `tool_registry` singleton and `build_default_registry()` registering the three tools.
-3. Implementations:
-   - `calculator.py`: `CalculatorArgs` with `operation: Literal[...]`, `a: float`, `b: float|None=None`; finite validation (`math.isfinite`), divide-by-zero error, exponent cap (e.g. abs exponent <= 100 and result finite), sqrt of negative rejected. Ops: add/subtract/multiply/divide/power/sqrt/percentage_change. `percentage_change` = `((new-old)/old)*100` with old != 0. Return `{"operation":..., "result":...}`. Raise `ToolExecutionError`/`ValueError` with safe message on invalid math.
-   - `date_time.py`: `DateTimeArgs(timezone: str="UTC")`; validate via `zoneinfo.ZoneInfo` (catch ZoneInfoNotFoundError → safe error). Return `{timezone, iso_timestamp, date, time, unix?}`. Use `datetime.now(tz)`.
-   - `text_file_reader.py`: args `filename: str` (min1 max255). Root = `context.upload_dir / str(context.user_id)`; resolve target = (root / filename).resolve(); ensure `target.is_relative_to(root.resolve())` (also reject absolute paths / `..` escape). Allowed suffixes `.txt/.md/.csv/.json`; if file missing → safe `ToolExecutionError("File not found.")`; if not a file → error; size <= settings.max_upload_file_bytes (check stat); read bytes, decode utf-8 (errors replace or strict→safe error); truncate to settings.max_tool_output_chars chars; return `{filename, content, truncated, bytes_read}`. Note upload_dir from context (executor passes settings.upload_dir_resolved).
-4. `app/schemas/tool.py`: `ToolPublicMetadata` (`name, description, input_schema, timeout_seconds, retry_safe`), maybe `ToolListResponse`.
-5. `app/services/tool_service.py`: list from registry (and/or DB). The API should return registered tools with schemas. Use the registry singleton as source of truth for executable metadata; optionally merge DB `is_enabled`. For v1, list registry tools and their schemas. `get_tool(name)` 404 via `ResourceNotFoundError`.
-6. `app/api/routes/tools.py`: `GET /tools` (list), `GET /tools/{tool_name}` (detail incl input_schema). Auth required. Mount at `/api/v1`.
-7. Startup sync in `main.py` lifespan: build/import default registry; upsert each tool's metadata into `tools` table (name unique): insert or update description/input_schema/is_enabled. Use a SHORT session (`async_session_factory`) and commit; never hold across anything. This makes Phase02 agent tool validation accept calculator/date_time/text_file_reader.
-   - Put sync logic in `app/services/tool_service.py` as `sync_registry_to_db(session)` and call from lifespan with its own session.
-8. Tests:
-   - `tests/unit/test_tool_registry.py`: register/get/list/schemas_for shape, duplicate raises, unknown schema omitted/raises.
-   - `tests/unit/test_tools.py`: calculator each op + divide zero + NaN/Inf + bad exponent + percentage; date_time default UTC + valid tz + invalid tz; text reader: write file under tmp upload dir/<user_id>/, read ok; traversal `../../etc/passwd` blocked; disallowed extension blocked; missing file error; truncation (set low max chars via monkeypatch/settings or create long file and pass context with a small limit? Tool reads settings.max_tool_output_chars; monkeypatch settings attr). Use `ToolContext(user_id=uuid4, execution_id=uuid4, upload_dir=tmp_path)`.
-   - `tests/integration/test_tools_api.py`: after app startup? ASGITransport doesn't run lifespan. So call the sync function in a fixture (or the test) to populate `tools`, OR the tools API reads from registry directly (no DB needed) — then API tests don't need DB sync. But agent validation needs DB rows. For tools API tests, registry-backed endpoint works without lifespan. Add an integration fixture that runs `sync_registry_to_db` once per test? The truncate fixture clears tools; add autouse? Better: a `synced_tools` fixture that calls sync and is used by tools API + agent tests that need real tools. For Phase04 tools API test, just call endpoints (registry). Add one test that syncs to DB and confirms agent create with the three real tool names succeeds end-to-end.
-9. Gate: ruff + full pytest (63 + new); commit `feat(phase-04): ...`; tag `phase-04`.
+Guardrail implementations already exist and are partly covered; Phase 06 adds the dedicated gate:
+
+1. `tests/unit/test_guardrails.py` (pure, no DB):
+   - `retry_async`: retries retryable errors up to max then raises; non-retryable raises immediately; deadline caps sleep (use `base_delay` small / fake clock or tiny real delays); `on_retry` awaited.
+   - `redact_secrets`: masks `sk-...`, `Bearer ...`, `api_key=...`; `make_preview` truncates and sets `truncated`; `bound_tool_content` bounds strings.
+   - `ensure_token_budget` / `token_budget_exceeded`: trips over budget; does NOT trip when usage is `None` (D-09).
+   - `validate_tool_call`: unknown→`UnknownToolError`, disabled→`ToolNotAllowedError`, bad args→`ToolArgumentValidationError` (message has no submitted values).
+   - Tool timeout: build a slow `BaseTool` (sleeps) registered in a fresh `ToolRegistry`, run through `Orchestrator` with `timeout_seconds` small and assert the tool-timeout path appends a tool error and the run can continue OR deadline raises `ExecutionTimeoutError` (pick the per-tool timeout case: tool timeout < execution deadline → tool_error step + tool message, run completes via final response).
+2. Idempotency integration test in `test_executions_api.py` (or new `test_idempotency.py`): same user + same `Idempotency-Key` on two POSTs returns the SAME execution id and only one run/set of steps; different key creates a second execution. Note the route reads header `Idempotency-Key` (max 128).
+3. Concurrency isolation integration test: two `asyncio.gather` POSTs for two different agents/tasks with two independently-scripted fakes? The provider override is a single global; instead give one shared `FakeLLMProvider` whose callable inspects the task/messages and returns task-specific tool calls/final, OR run two executions via the service/executor directly with separate fakes and `asyncio.gather`, then assert each execution's steps/messages have no cross-contamination and counts are correct. Prefer API-level with a routing fake callable. Assert per-execution step/message counts and that tool results match each task.
+4. Run full gate: `uv run ruff check . && uv run ruff format --check . && uv run pytest`; update continuity; commit `test(phase-06): ...`; tag `phase-06`.
+
+## Then PHASE 07
+
+- `observability/logging.py` structlog JSON + contextvars (`request_id` already in `api/errors.py` context var; bind user/execution/step); configure in `main.py`.
+- `observability/tracer.py`: safe step-event builder wrapping `output_sanitizer` (or re-export helpers) — keep orchestrator using it if low-risk; otherwise add tracer helpers and use in executor.
+- `GET /api/v1/dashboard/summary` (new `dashboard` route + repo aggregate): total/completed/failed/timed_out executions, agent_count, recent 5 (map to `ExecutionOut` or a compact `RecentExecution` schema). Real counts filtered by user.
+- Verify pagination + status/agent filters + steps `sequence_number ASC` (already ordered). Full gate; tag `phase-07`.
 
 ## Watchouts
 
-- Tools must NEVER receive a DB session or Request; only `ToolContext`.
-- No `eval`; calculator is explicit branching.
-- Path containment: resolve both root and target; use `Path.is_relative_to`; reject symlink escape (resolve handles symlinks).
-- Tool JSON schema for OpenAI: Pydantic `model_json_schema()` includes `title`/`$defs`; acceptable. Ensure `additionalProperties:false`? Pydantic extra=forbid yields `additionalProperties: false` in schema. Good.
-- The registry `schemas_for` must return the wrapped `{type:function,function:{...}}` format the provider expects.
-- Keep engine untouched in Phase04 (orchestrator is Phase05).
-- Settings is a cached singleton; tests can `monkeypatch.setattr(settings, "max_tool_output_chars", n)` since tools import the same settings object (import `get_settings()` at module load → same cached instance).
+- Keep `implementation.md` and `.env` uncommitted.
+- Migrations are ruff-excluded but inspect autogenerated DDL; run `alembic check` after each.
+- Do not add cancel endpoint (not in Section 6 contract); lifecycle CANCELLED exists for state completeness.
+- Frontend is Phase 08 (pnpm). Phase 09 adds seed script, prod compose, docs, Dockerfile frontend.

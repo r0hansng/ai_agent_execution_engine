@@ -16,13 +16,13 @@ type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    "bg-black text-white border border-black hover:bg-neutral-800 focus-visible:outline-black",
+    "bg-[#1d1d1f] text-white border border-[#1d1d1f] hover:bg-black focus-visible:outline-[#1d1d1f]",
   secondary:
-    "bg-white text-black border border-neutral-300 hover:border-black focus-visible:outline-black",
+    "bg-white text-[#1d1d1f] border border-neutral-300 hover:bg-neutral-50 focus-visible:outline-[#1d1d1f]",
   danger:
-    "bg-white text-black border border-black hover:bg-black hover:text-white focus-visible:outline-black",
+    "bg-white text-[#1d1d1f] border border-neutral-300 hover:border-black hover:bg-neutral-50 focus-visible:outline-[#1d1d1f]",
   ghost:
-    "text-neutral-700 hover:bg-neutral-100 hover:text-black focus-visible:outline-black",
+    "text-neutral-600 hover:bg-neutral-100 hover:text-[#1d1d1f] focus-visible:outline-[#1d1d1f]",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -41,9 +41,9 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium tracking-[-0.01em] transition-colors",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "disabled:cursor-not-allowed disabled:opacity-40",
         buttonVariants[variant],
         className,
       )}
@@ -82,7 +82,7 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-md border border-neutral-200 bg-white",
+        "rounded-2xl border border-neutral-200/80 bg-white",
         className,
       )}
     >
@@ -144,7 +144,7 @@ export function Field({
 }
 
 const inputClass =
-  "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black placeholder:text-neutral-400 focus:border-black focus:outline-none disabled:bg-neutral-50";
+  "w-full rounded-xl border border-neutral-200 bg-[#f5f5f7] px-3.5 py-2.5 text-sm text-[#1d1d1f] placeholder:text-neutral-400 transition-colors focus:border-[#1d1d1f] focus:bg-white focus:outline-none disabled:opacity-50";
 
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(inputClass, className)} {...props} />;
@@ -214,7 +214,7 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-sm border px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[-0.01em]",
         style,
       )}
     >
@@ -227,7 +227,7 @@ export function Badge({ children, className }: { children: ReactNode; className?
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-sm border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-xs font-medium text-neutral-800",
+        "inline-flex items-center rounded-full border border-neutral-200 bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-medium text-[#1d1d1f]",
         className,
       )}
     >
@@ -282,10 +282,10 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-black">{title}</h1>
-        {description && <p className="mt-1 text-sm text-neutral-600">{description}</p>}
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">{title}</h1>
+        {description && <p className="mt-1 text-sm text-neutral-500">{description}</p>}
       </div>
       {action}
     </div>

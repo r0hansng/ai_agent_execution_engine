@@ -46,15 +46,14 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="border-b border-neutral-200 bg-white lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
-        <div className="flex items-center gap-2.5 border-b border-neutral-200 px-5 py-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-sm bg-black text-xs font-bold text-white">
-            AE
-          </div>
-          <p className="text-sm font-semibold text-black">Agent Engine</p>
+      <aside className="border-b border-neutral-200/80 bg-white lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
+        <div className="px-5 py-5">
+          <p className="text-[15px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            Agent Engine
+          </p>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:overflow-visible">
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible">
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
@@ -62,10 +61,10 @@ export default function DashboardLayout({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  "whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors",
                   active
-                    ? "bg-black text-white"
-                    : "text-neutral-700 hover:bg-neutral-100 hover:text-black",
+                    ? "bg-[#f5f5f7] text-[#1d1d1f]"
+                    : "text-neutral-500 hover:bg-[#f5f5f7]/70 hover:text-[#1d1d1f]",
                 )}
               >
                 {item.label}
@@ -75,9 +74,9 @@ export default function DashboardLayout({
         </nav>
       </aside>
 
-      <div className="flex min-h-screen min-w-0 flex-col">
-        <header className="sticky top-0 z-10 flex items-center justify-end gap-3 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6 lg:px-8">
-          <span className="max-w-[220px] truncate text-sm text-neutral-600">
+      <div className="flex min-h-screen min-w-0 flex-col bg-white">
+        <header className="sticky top-0 z-10 flex items-center justify-end gap-3 border-b border-neutral-200/80 bg-white px-4 py-3 sm:px-6 lg:px-8">
+          <span className="max-w-[220px] truncate text-[13px] text-neutral-500">
             {user.email}
           </span>
           <Button
@@ -92,8 +91,8 @@ export default function DashboardLayout({
           </Button>
         </header>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10">
+          <div className="mx-auto w-full max-w-5xl">{children}</div>
         </main>
       </div>
     </div>

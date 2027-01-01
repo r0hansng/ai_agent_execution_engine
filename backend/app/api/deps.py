@@ -22,7 +22,7 @@ from ..core.config import get_settings
 from ..core.exceptions import AuthenticationError
 from ..core.security import decode_access_token
 from ..llm.base import BaseLLMProvider
-from ..llm.fake_provider import FakeLLMProvider
+from ..llm.fake_provider import build_demo_fake_provider
 from ..llm.openai_provider import OpenAIProvider
 from ..models.user import User
 from ..repositories.user_repo import UserRepository
@@ -41,7 +41,11 @@ def get_llm_provider() -> BaseLLMProvider:
     """
     global _provider
     if _provider is None:
-        _provider = FakeLLMProvider() if settings.llm_provider == "fake" else OpenAIProvider()
+        # The fake provider ships with a deterministic demo brain so the full
+        # stack is usable offline; tests override this dependency with scripts.
+        _provider = (
+            build_demo_fake_provider() if settings.llm_provider == "fake" else OpenAIProvider()
+        )
     return _provider
 
 

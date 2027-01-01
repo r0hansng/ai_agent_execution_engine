@@ -13,6 +13,8 @@ Every call is recorded in :attr:`FakeLLMProvider.calls` for assertions.
 from __future__ import annotations
 
 import inspect
+import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -153,3 +155,117 @@ class FakeLLMProvider(BaseLLMProvider):
                 result = await result
             return result
         return item
+
+
+# --------------------------------------------------------------------------- #
+# Deterministic offline "demo brain"
+# --------------------------------------------------------------------------- #
+# A tiny rule-based responder that drives the real built-in tools so the full
+# stack is demoable with no API key. It is still the FakeLLMProvider (no new
+# provider/SDK); tests normally script responses explicitly instead.
+_NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?")
+_FILENAME_RE = re.compile(r"([\w./-]+\.(?:txt|md|csv|json))", re.IGNORECASE)
+_SYMBOL_OPS = {
+    "+": "add",
+    "-": "subtract",
+    "*": "multiply",
+    "×": "multiply",
+    "/": "divide",
+    "÷": "divide",
+}
+
+
+def _last_user_text(messages: list[LLMMessage]) -> str:
+    for message in reversed(messages):
+        if message.role == "user" and message.content:
+            return message.content
+    return ""
+
+
+def _summarize_tool_result(content: str | None) -> LLMResponse:
+    try:
+        data = json.loads(content or "{}")
+    except (json.JSONDecodeError, TypeError):
+        return final_response(f"The tool returned: {content}")
+
+    if isinstance(data, dict) and data.get("error"):
+        return final_response(f"The tool reported an error: {data['error']}")
+    if isinstance(data, dict) and "result" in data:
+        return final_response(f"The result is {data['result']}.")
+    if isinstance(data, dict) and "iso_timestamp" in data:
+        return final_response(
+            f"The current date/time in {data.get('timezone', 'UTC')} is {data['iso_timestamp']}."
+        )
+    if isinstance(data, dict) and "content" in data:
+        return final_response(
+            f"Contents of {data.get('filename', 'the file')}:\n\n{data['content']}"
+        )
+    return final_response("Tool result: " + json.dumps(data, default=str)[:1000])
+
+
+def _route_user_text(text: str) -> LLMResponse:
+    lowered = text.lower()
+    numbers = _NUMBER_RE.findall(text)
+
+    # Percentage change: "percentage increase from 80 to 100".
+    if ("percent" in lowered or "%" in text) and len(numbers) >= 2:
+        original, new = float(numbers[0]), float(numbers[1])
+        return tool_call_response(
+            "calculator",
+            {"operation": "percentage_change", "a": original, "b": new},
+        )
+
+    # Square root.
+    sqrt_match = re.search(r"sqrt(?:\s+of)?\s+(-?\d+(?:\.\d+)?)", lowered)
+    if sqrt_match:
+        return tool_call_response(
+            "calculator", {"operation": "sqrt", "a": float(sqrt_match.group(1))}
+        )
+
+    # Explicit arithmetic with symbols.
+    arithmetic = re.search(r"(-?\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(-?\d+(?:\.\d+)?)", text)
+    if arithmetic:
+        left, symbol, right = arithmetic.groups()
+        operation = _SYMBOL_OPS[symbol]
+        args: dict[str, Any] = {
+            "operation": operation,
+            "a": float(left),
+            "b": float(right),
+        }
+        return tool_call_response("calculator", args)
+
+    # Date/time.
+    if any(word in lowered for word in ("date", "time", "clock", "today", "now", "timezone")):
+        tz_match = re.search(r"\b([A-Za-z]+/[A-Za-z_]+)\b", text)
+        timezone = tz_match.group(1) if tz_match else "UTC"
+        return tool_call_response("date_time", {"timezone": timezone})
+
+    # File reading.
+    filename_match = _FILENAME_RE.search(text)
+    if filename_match and any(
+        word in lowered for word in ("read", "file", "open", "contents", "show")
+    ):
+        return tool_call_response("text_file_reader", {"filename": filename_match.group(1)})
+
+    return final_response(
+        "I can help with arithmetic (e.g. '2 + 3'), percentage change "
+        "(e.g. 'percentage increase from 80 to 100'), current date/time, "
+        "and reading files from your upload folder."
+    )
+
+
+async def _demo_brain(
+    *,
+    model: str,
+    messages: list[LLMMessage],
+    tools: list[dict[str, Any]],
+) -> LLMResponse:
+    # After a tool result, summarize it as the final answer.
+    if messages and messages[-1].role == "tool":
+        return _summarize_tool_result(messages[-1].content)
+    return _route_user_text(_last_user_text(messages))
+
+
+def build_demo_fake_provider() -> FakeLLMProvider:
+    """A FakeLLMProvider with a deterministic rule-based default responder."""
+    return FakeLLMProvider(default=_demo_brain)

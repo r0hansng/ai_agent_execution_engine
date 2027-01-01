@@ -167,3 +167,25 @@ unless noted. This is evidence, not a changelog.
 - `uv run ruff check .` + format check clean; `uv run pytest` → **131 passed in ~6.4s**.
 
 **Conclusion:** Backend Phases 00–07 complete and fully offline-tested. Proceed to Phase 08 (frontend).
+
+---
+
+## Phase 08 — Next.js frontend (2027-01-01)
+
+**Commit:** tag `phase-08` (SHA in STATUS after checkpoint).
+
+**Offline demo brain (backend enabler)**
+
+- Added `build_demo_fake_provider()` in `llm/fake_provider.py`: deterministic rule router (percentage/arithmetic/sqrt/date/file) that calls the real tools and summarizes tool results. `get_llm_provider()` uses it for `LLM_PROVIDER=fake`; tests still override with explicit scripts. Added `tests/unit/test_demo_provider.py` (3). Backend **134 passed**.
+- Live check on :8015: register → create Research Assistant (3 tools) → POST percentage 80→100 → `status=completed`, `final="The result is 25."`, counts 2 iterations / 2 LLM / 1 tool.
+
+**Frontend**
+
+- `pnpm create next-app@latest` → Next 16.5.3, React 19.3.1, Tailwind 4.3.3, TypeScript 5.9.3, ESLint 10, pnpm 11.9. Added `@tailwindcss/postcss` + `postcss.config.mjs`; `next.config.ts` sets `output:"standalone"`.
+- Implemented: typed API client (`credentials:"include"`, `ApiError`, request-id), cookie auth helpers + `useCurrentUser`, `useApi` hook, UI primitives, `AuthForm`, `AgentForm` (tool checkboxes + bounds), `ExecutionTimeline` (redacted previews), and all 10 routes (login, register, dashboard, agents list/new/edit, run, executions list/detail, tools, docs).
+- `pnpm lint` → **0 errors** (disabled only `react-hooks/set-state-in-effect`, which conflicts with the standard client-fetch effect pattern; fixed logout to navigate via router).
+- `pnpm build` → **compiled + type-check passed**, 13 routes (static + dynamic).
+- `next start` on :3000 → `/`, `/login`, `/register`, `/dashboard`, `/agents`, `/agents/new`, `/run`, `/executions`, `/tools`, `/docs` all **200**; login HTML renders the form.
+- Backend CORS check with `Origin: http://localhost:3000`: preflight 200 with `access-control-allow-origin` + `credentials:true`; login returns `Set-Cookie: access_token=...; HttpOnly; SameSite=lax` and matching ACAO.
+
+**Conclusion:** Phase 08 exit criteria met — a reviewer can register, select Research Assistant, run the percentage task, see the answer, and open the ordered trace. Proceed to Phase 09.

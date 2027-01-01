@@ -5,11 +5,11 @@
 
 ## Current State
 
-- **Active phase:** `PHASE 08 — Minimal Next.js Frontend`
-- **Phase 07:** ✅ **VERIFIED** (structured logs + tracer + dashboard; tag `phase-07`)
-- **Next action:** Scaffold pnpm Next.js 16 + React 19 + Tailwind v4 app, typed API client (cookie auth), auth pages, dashboard/agents/run/executions/tools/docs screens.
+- **Active phase:** `PHASE 09 — Seed, Prod Compose, Docs & Final Verification`
+- **Phase 08:** ✅ **VERIFIED** (Next 16 UI builds/lints/serves all routes; tag `phase-08`)
+- **Next action:** Seed demo script + sample file, frontend Dockerfile/.dockerignore, docker-compose.prod.yml, six docs + final README, run all gates and Demo A/B/C.
 - **Blocker:** None.
-- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0003`; dev `tools` seeded. Backend on :8000; CORS allows :3000. Root `.env` has `LLM_PROVIDER=fake` (default fake has no script; tests override).
+- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0003`; dev `tools` seeded. Backend :8000 (CORS allows :3000); frontend dev/prod on :3000. Root `.env` has `LLM_PROVIDER=fake` with a deterministic demo brain (live runs work offline).
 
 ## Phase Tracker
 
@@ -23,8 +23,8 @@
 | 05 | Execution persistence + core engine | ✅ VERIFIED | `351d8a4` · tag `phase-05` | ruff ✅ · **112 passed** (+22 engine/execution) ✅ · migration `0003` no-drift ✅ |
 | 06 | Reliability, guardrails, idempotency | ✅ VERIFIED | `1f0b2af` · tag `phase-06` | ruff ✅ · **128 passed** (+16 guardrail/reliability) ✅ |
 | 07 | Observability + dashboard summary | ✅ VERIFIED | tag `phase-07` (sha in VERIFICATION) | ruff ✅ · **131 passed** (+3 dashboard) ✅ · JSON logs + tracer ✅ |
-| 08 | Next.js frontend | ⏳ NOT_STARTED | — | — |
-| 09 | Seed, prod compose, docs, final verify | ⏳ NOT_STARTED | — | — |
+| 08 | Next.js frontend | ✅ VERIFIED | tag `phase-08` (sha in VERIFICATION) | `pnpm lint` 0 errors · `pnpm build` 13 routes ✅ · serve 200 ✅ · CORS/cookie ✅ |
+| 09 | Seed, prod compose, docs, final verify | ⏳ IN_PROGRESS | — | — |
 
 Status values: `NOT_STARTED` · `IN_PROGRESS` · `VERIFIED` · `BLOCKED`.
 
@@ -48,9 +48,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest                                # integration auto-migrates test DB
 ```
 
-## Last Handoff Note (Phase 07)
+## Last Handoff Note (Phase 08)
 
-- Phase 06 added guardrail unit tests + idempotency replay + `asyncio.gather` concurrency isolation (`1f0b2af`, **128 passed**).
-- Phase 07 added `observability/logging.py` (structlog JSON + contextvars; request_id bound in middleware, execution/user in executor) and `observability/tracer.py` (redacted/bounded step-field builder).
-- Added `GET /api/v1/dashboard/summary` (`DashboardService` + repo `status_counts`/`count_for_user` + recent 5) and `test_dashboard_api.py` (empty + completed/failed aggregates). Full suite **131 passed**, ruff/format clean.
-- Backend Phases 00–07 are feature-complete. **Next:** Phase 08 frontend — see `HANDOFF.md` for the exact file/route plan and API shapes.
+- Added deterministic offline demo brain (`build_demo_fake_provider`) so live runs work with no key; deps uses it for `LLM_PROVIDER=fake`; 3 demo tests (**134 backend passing**). Verified live: 80→100 percentage run completes with result 25 and 2/2/1 counts.
+- Scaffolded `frontend/` (Next 16.5.3 Turbopack, React 19.3, Tailwind 4.3 via `@tailwindcss/postcss`, TS 5.9, pnpm). Built full thin-client UI: typed `lib/{types,api-client,auth,use-api,format,constants}`; `components/{ui,AuthForm,AgentForm,ExecutionTimeline}`; routes login/register, dashboard, agents list/new/[id], run, executions list/[id], tools, docs; cookie auth + sidebar gate.
+- Gate: `pnpm lint` → 0 errors (one opinionated `react-hooks/set-state-in-effect` rule disabled in `eslint.config.mjs` for the client-fetch pattern); `pnpm build` → 13 routes; `next start` serves all pages 200; backend CORS preflight + HttpOnly SameSite=Lax cookie verified for Origin :3000.
+- **Next:** Phase 09 — see `HANDOFF.md` (seed script, frontend Dockerfile, prod compose, docs, README, final gates + Demo A/B/C).

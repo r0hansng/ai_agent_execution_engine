@@ -65,3 +65,23 @@ unless noted. This is evidence, not a changelog.
 - `asyncio_default_fixture_loop_scope` / `asyncio_default_test_loop_scope = session` to keep the global async engine pool on one loop.
 
 **Conclusion:** Phase 01 exit criteria met (migration creates `users`; auth + ownership foundation green). Proceed to Phase 02.
+
+---
+
+## Phase 02 — Agent configuration CRUD + tool metadata tables (2027-01-01)
+
+**Commit:** tag `phase-02` (SHA recorded in STATUS after the checkpoint commit).
+
+**Commands & results**
+
+1. Added models + migration `0002_create_tools_agents_and_agent_tools`; `uv run alembic upgrade head` → `0002`.
+2. `uv run alembic check` → **No new upgrade operations detected** (descending expression index `ix_agents_user_id_created_at (user_id, created_at DESC)` matches metadata).
+3. `uv run ruff check .` + `ruff format --check .` → clean.
+4. `uv run pytest` → **48 passed in ~3.2s**:
+   - `test_agents_api.py` — 22 (defaults, tool enablement sorted/deduped, unknown/disabled tool 422, bad model 422, 8 bound/validation parametrizations, extra-field forbid, pagination+order, get, 404, patch fields/tools/clear-budget, invalid patch, delete→404, auth required).
+   - `test_ownership_isolation.py` — 1 (cross-user GET/PATCH/DELETE → 404; Bob list empty; Alice intact).
+   - Prior 25 tests still green.
+
+**Design note:** Tool enablement is validated against the persisted `tools` table in Phase 02; the table is empty until the Phase 04 startup registry sync. Tests insert tool rows via the `tool_factory` fixture. This avoids a forward dependency on the not-yet-built `ToolRegistry` while preserving the 422 contract.
+
+**Conclusion:** Phase 02 exit criteria met. Proceed to Phase 03.

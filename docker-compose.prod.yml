@@ -1,0 +1,111 @@
+# Full-stack production-style stack: db + backend + frontend.
+#
+# Required in the root `.env` (or environment):
+#   JWT_SECRET_KEY=<strong random >=32 chars>
+# Optionally:
+#   CORS_ORIGINS=https://your-domain
+#   NEXT_PUBLIC_API_BASE_URL=https://your-domain/api/v1   (same-origin via proxy)
+#   LLM_PROVIDER=openai + OPENAI_API_KEY=...
+#
+# For a single VPS, put Caddy/Nginx in front routing / -> frontend:3000 and
+# /api/* + /health/* -> backend:8000 so the browser uses one origin.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent_user
+      POSTGRES_PASSWORD: agent_pass
+      POSTGRES_DB: agent_engine
+    volumes:
+      - pgdata_prod:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent_user -d agent_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - agent_prod_net
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: INFO
+      DATABASE_URL: postgresql+asyncpg://agent_user:agent_pass@db:5432/agent_engine
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set a strong JWT_SECRET_KEY in .env}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRE_MINUTES: "60"
+      JWT_ISSUER: ai-agent-execution-engine
+      JWT_AUDIENCE: ai-agent-execution-engine-users
+      COOKIE_SECURE: "true"
+      COOKIE_SAMESITE: lax
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_DEFAULT_MODEL: gpt-4o-mini
+      ALLOWED_MODELS: gpt-4o-mini,gpt-4.1-mini,gpt-4o
+      MAX_AGENT_ITERATIONS_LIMIT: "15"
+      MAX_EXECUTION_TIMEOUT_SECONDS: "120"
+      MAX_TOOL_TIMEOUT_SECONDS: "30"
+      MAX_TOOL_OUTPUT_CHARS: "8000"
+      MAX_TOKEN_BUDGET_LIMIT: "50000"
+      TOOL_UPLOAD_DIR: /app/data/uploads
+      MAX_UPLOAD_FILE_BYTES: "262144"
+      # Apply migrations once on container start. For multiple replicas, run
+      # `alembic upgrade head` as a separate release step instead.
+      RUN_MIGRATIONS: "true"
+    volumes:
+      - uploads_prod:/app/data/uploads
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).status==200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      - agent_prod_net
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Browser-facing API base. For same-origin proxy deployments use /api/v1.
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - agent_prod_net
+
+volumes:
+  pgdata_prod:
+    name: ai_agent_execution_engine_pgdata_prod
+  uploads_prod:
+    name: ai_agent_execution_engine_uploads_prod
+
+networks:
+  agent_prod_net:
+    name: ai_agent_execution_engine_prod_net

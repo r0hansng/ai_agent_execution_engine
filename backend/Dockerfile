@@ -5,7 +5,6 @@
 # ---------------------------------------------------------------------------
 FROM python:3.13-slim AS builder
 
-# uv is installed from PyPI to avoid an extra registry dependency.
 RUN pip install --no-cache-dir uv==0.11.8
 
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
@@ -21,8 +20,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
-# Copy application source. (Migrations/alembic.ini are added in Phase 01.)
+# Copy application source, migrations, and entrypoint.
 COPY app ./app
+COPY migrations ./migrations
+COPY alembic.ini ./alembic.ini
 COPY start.sh ./start.sh
 RUN chmod +x ./start.sh
 
@@ -43,15 +44,17 @@ RUN groupadd --system appuser \
 
 COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 COPY --from=builder --chown=appuser:appuser /app/app /app/app
+COPY --from=builder --chown=appuser:appuser /app/migrations /app/migrations
+COPY --from=builder --chown=appuser:appuser /app/alembic.ini /app/alembic.ini
 COPY --from=builder --chown=appuser:appuser /app/start.sh /app/start.sh
 
-# Phase 01 adds: COPY --from=builder --chown=appuser:appuser /app/migrations ./migrations
-# and alembic.ini.
+# Pre-create the uploads root so a fresh named volume inherits appuser ownership.
+RUN mkdir -p /app/data/uploads && chown -R appuser:appuser /app/data
 
 USER appuser
 EXPOSE 8000
 
-HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+__import__('os').environ.get('PORT','8000')+'/health/live', timeout=3).status==200 else 1)"
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
+    CMD python -c "import urllib.request,sys,os; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8000')+'/health/live', timeout=3).status==200 else 1)"
 
 CMD ["./start.sh"]

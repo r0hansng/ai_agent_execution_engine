@@ -189,3 +189,28 @@ unless noted. This is evidence, not a changelog.
 - Backend CORS check with `Origin: http://localhost:3000`: preflight 200 with `access-control-allow-origin` + `credentials:true`; login returns `Set-Cookie: access_token=...; HttpOnly; SameSite=lax` and matching ACAO.
 
 **Conclusion:** Phase 08 exit criteria met — a reviewer can register, select Research Assistant, run the percentage task, see the answer, and open the ordered trace. Proceed to Phase 09.
+
+
+---
+
+## Phase 09 — Deployment, documentation, deterministic demo & final verification (2027-01-01)
+
+**Commit:** tag `phase-09` (SHA recorded after checkpoint commit).
+
+**Artifacts verified**
+
+- `backend/app/scripts/seed_demo.py`: idempotent demo user (`demo@example.com`), 3 synced tools, `Research Assistant` agent, and deterministic `sample.txt` in per-user upload directory.
+- `backend/Dockerfile`: copies `migrations/`, `alembic.ini`, pre-creates `/app/data/uploads` owned by `appuser`; fixed `HEALTHCHECK` `os` import.
+- `frontend/Dockerfile` + `frontend/.dockerignore`: multi-stage `node:22-alpine` standalone build (`pnpm install --frozen-lockfile`, non-root `nextjs` user).
+- `docker-compose.prod.yml`: `db` (`postgres:18`, `/var/lib/postgresql`), `backend` (`APP_ENV=production`, `RUN_MIGRATIONS=true`, `/health/ready` healthcheck), `frontend` (standalone), separate prod volumes and network.
+- Documentation complete: `docs/architecture.md`, `docs/execution-lifecycle.md`, `docs/database-design.md`, `docs/api-reference.md`, `docs/tool-development.md`, `docs/deployment.md`, and final `README.md`.
+
+**Commands & results**
+
+1. `cd backend && uv run ruff check . && uv run ruff format --check .` → **All checks passed! 92 files already formatted.**
+2. `cd backend && uv run pytest` → **134 passed in 6.63s** (offline via `FakeLLMProvider` + real Postgres `agent_engine_test`).
+3. `cd frontend && pnpm lint && pnpm build` → **0 lint errors**, **13/13 routes built & type-checked**.
+4. `cd backend && uv run python -m app.scripts.seed_demo` (run twice) → **idempotent** (reuses user, agent, and sample file; syncs 3 tools).
+5. `docker compose -f docker-compose.prod.yml config --quiet` → **compose valid**.
+
+**Conclusion:** All phases 00–09 complete and verified.

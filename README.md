@@ -4,17 +4,21 @@
 ![Python 3.13](https://img.shields.io/badge/python-3.13-black)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
 
-A framework-free, fully traced **AI harness / agent execution engine**. Users
-configure agents (instructions, model, limits, allowed tools), submit tasks,
-and a custom Python loop runs **LLM call → validation → permission check →
-sandboxed tool execution → result → repeat** until a final answer or a stop
-condition. Every execution, message, ordered trace step, token count, latency,
-and safe error is persisted in PostgreSQL. The entire backend test suite runs
-**offline** against a deterministic `FakeLLMProvider`.
+A backend-focused AI agent runner built without LangChain, LangGraph, or other agent frameworks. Users create agents with custom instructions, limits, and allowed tools, submit a task, and the backend runs a bounded loop:
 
-> **Status:** Phases 00–09 complete. Backend **134 tests passing**, frontend
-> lints and builds cleanly, and the full stack runs with no OpenAI key via a
-> deterministic demo provider.
+1. Call the LLM with the conversation history and enabled tool schemas.
+2. Validate any requested tool call against the agent's allow-list and Pydantic schema.
+3. Run the tool with a timeout inside its sandbox.
+4. Save the result and trace step to PostgreSQL and repeat until the model gives a final answer or hits a limit.
+
+Everything is persisted in PostgreSQL, and all 134 backend tests run offline using a deterministic `FakeLLMProvider` so you don't need an OpenAI API key to test or demo the project.
+
+## Why I built it this way
+
+- **No agent frameworks:** The core loop in `backend/app/engine/orchestrator.py` is plain Python with no FastAPI or SQLAlchemy imports. That made it much easier to test edge cases, trace every step, and actually understand how tool-calling loops work.
+- **No Redis or background queue yet:** Executions run synchronously in `POST /api/v1/executions` using async I/O. For a single-process v1, PostgreSQL is enough and avoids extra moving parts.
+- **Short DB transactions:** Database sessions are never held open while waiting on an LLM call or tool execution. Each read/write uses its own short session.
+- **Minimal UI:** The Next.js frontend is intentionally plain black-and-white and only calls the REST API. Most of the effort went into the backend engine, guardrails, persistence, and tests.
 
 ## Architecture
 
@@ -30,100 +34,95 @@ flowchart LR
   ENG --> GUARD["Guardrails\n(limits, policy, retry, redaction)"]
 ```
 
-### Why these design choices?
-- **No LangChain / LangGraph / CrewAI:** The core loop (`engine/orchestrator.py`) is plain, readable Python with zero FastAPI or SQLAlchemy imports — easy to test, trace, and explain.
-- **No Redis / job queue in v1:** Synchronous `POST /api/v1/executions` with async I/O keeps the modular monolith simple while PostgreSQL stays the single source of truth.
-- **Short DB transactions:** Sessions are never held open across LLM or tool calls; each read/write uses its own brief scope.
+## What's included
 
-## Features
+- **Auth:** Email/password signup and login with Argon2id hashing and HS256 JWTs (works with both `Authorization: Bearer` headers and an `HttpOnly` cookie).
+- **Agent CRUD:** Create, edit, list, and delete agents with model allow-lists, max iterations, timeout, optional token budget, and enabled tools.
+- **Built-in tools:**
+  - `calculator` — explicit arithmetic ops and `percentage_change` (no `eval`).
+  - `date_time` — current time with validated IANA timezones.
+  - `text_file_reader` — reads `.txt`/`.md`/`.csv`/`.json` strictly inside the user's own upload directory.
+- **Guardrails:** Tool allow-list checks, strict Pydantic argument validation (`extra="forbid"`), per-tool and overall timeouts, token budget enforcement, bounded retries with backoff, secret redaction, and truncated trace previews.
+- **Tracing & history:** Ordered `execution_steps` and `messages` tables in PostgreSQL, plus structured JSON logs via `structlog`.
+- **Idempotency:** Optional `Idempotency-Key` header on `POST /api/v1/executions`.
+- **Web console:** Next.js 16 app with login/register, dashboard stats, agent forms, run screen, execution history, trace timeline, tool schema viewer, and docs page.
+- **Docker:** Multi-stage non-root Dockerfiles plus dev and production Compose configs.
 
-- 🔐 Email/password auth with **Argon2id** and JWT delivered via Bearer **and** an HttpOnly cookie.
-- 🤖 Agent CRUD with model allow-list, iteration/timeout/token limits, and tool enablement.
-- 🧠 Custom orchestration loop — **no LangChain/LangGraph/CrewAI** — with sequential multi-tool calls.
-- 🧰 Safe built-in tools: `calculator` (no `eval`), `date_time` (IANA zones), `text_file_reader` (per-user sandbox).
-- 🛡️ Guardrails: tool allow-list, Pydantic argument validation, deadlines, token budget, bounded retries, secret redaction, output truncation.
-- 📜 Full trace: executions, ordered `execution_steps`, and `messages` in PostgreSQL.
-- 🔁 Optional `Idempotency-Key` replay; concurrent runs stay isolated.
-- 📊 Dashboard with real aggregates and recent runs.
-- 🖥️ Minimal Next.js 16 UI: dashboard, agents, run, execution timeline, tools, docs.
-- 🐳 Multi-stage non-root Docker images + dev and production Compose files.
+## Tech stack
 
-## Tech stack (locked)
-
-| Layer | Versions used |
+| Layer | Versions |
 | --- | --- |
-| Python | 3.13.13 (uv-managed; `requires-python >=3.13,<3.16`) |
+| Python | 3.13.13 (managed with `uv`) |
 | FastAPI / Starlette / Uvicorn | 0.170.9 / 1.11.2 / 0.58.0 |
 | Pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
 | SQLAlchemy / asyncpg / Alembic | 2.1.10 / 0.32.0 / 1.20.1 |
 | openai SDK / PyJWT / argon2-cffi / structlog | 3.77.0 / 2.15.1 / 25.1.0 / 26.1.0 |
 | PostgreSQL | 18.7 (`postgres:18`) |
-| Node / pnpm | v26.13.0 / 11.9.0 (frontend targets Next 16) |
+| Node / pnpm | 22+ / 11.9.0 |
 | Next.js / React / Tailwind / TypeScript | 16.5.3 / 19.3.1 / 4.3.3 / 5.9.3 |
 
-Exact Python transitive versions are in `backend/uv.lock`; frontend versions in `frontend/pnpm-lock.yaml`.
+Exact locked dependencies are in `backend/uv.lock` and `frontend/pnpm-lock.yaml`.
 
 ## Repository layout
 
 ```text
-backend/      FastAPI app, engine, tools, guardrails, LLM adapters, tests, Alembic
-frontend/     Next.js 16 App Router UI (thin REST client)
-docs/         Architecture, lifecycle, database, API, tool guide, deployment, ADRs
+backend/                  FastAPI app, engine, tools, guardrails, LLM adapters, tests, Alembic
+frontend/                 Next.js 16 App Router UI (thin REST client)
+docs/                     Architecture, lifecycle, database, API, tool guide, deployment, ADRs
 docker-compose.yml        Local PostgreSQL (+ optional backend profile)
 docker-compose.prod.yml   Full-stack db + backend + frontend
-.env.example  Environment template (copy to root .env)
+.github/workflows/ci.yml  GitHub Actions CI (Ruff, pytest, ESLint, Next.js build)
+.env.example              Environment template (copy to root .env)
 ```
 
-## Quick start (clean clone)
+## Running locally
 
-Prerequisites: Docker (for PostgreSQL), [`uv`](https://docs.astral.sh/uv/),
-Node 20.9+ with pnpm (`npm i -g pnpm`).
+You need Docker, [`uv`](https://docs.astral.sh/uv/), and Node 20.9+ with `pnpm`.
 
 ```bash
-# 1) Environment
+# 1. Copy env file and set a JWT_SECRET_KEY (at least 32 chars)
 cp .env.example .env
-#    Edit JWT_SECRET_KEY. If host port 5432 is busy, set POSTGRES_HOST_PORT=5433
-#    and use port 5433 in DATABASE_URL/TEST_DATABASE_URL.
+# Note: if host port 5432 is already in use, set POSTGRES_HOST_PORT=5433
+# and use port 5433 in DATABASE_URL and TEST_DATABASE_URL.
 
-# 2) Database
+# 2. Start PostgreSQL
 docker compose up -d db
 
-# 3) Backend
+# 3. Start backend
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run python -m app.scripts.seed_demo      # optional demo user + Research Assistant
+uv run python -m app.scripts.seed_demo
 uv run uvicorn app.main:app --reload         # http://localhost:8000/docs
 
-# 4) Frontend (new terminal)
+# 4. Start frontend (in another terminal)
 cd frontend
 pnpm install
 pnpm dev                                     # http://localhost:3000
 ```
 
-Open <http://localhost:3000>, register (or sign in with the seed user
-`demo@example.com` / `DemoPass123!`), and run a task.
+Go to <http://localhost:3000> and sign in with the seeded demo account:
 
-> **Port note:** this project's Compose publishes Postgres on
-> `${POSTGRES_HOST_PORT:-5432}`. The development machine this was built on runs
-> another PostgreSQL on host `5432`, so its local `.env` uses `5433`.
+- **Email:** `demo@example.com`
+- **Password:** `DemoPass123!`
+
+By default `LLM_PROVIDER=fake` uses a deterministic demo provider so everything works offline. To use OpenAI instead, set `LLM_PROVIDER=openai` and add your `OPENAI_API_KEY` in `.env`.
 
 ## Environment variables
 
-See [`.env.example`](.env.example) for the full list. Key ones:
+See [`.env.example`](.env.example) for the full list. The main ones are:
 
-- `DATABASE_URL` / `TEST_DATABASE_URL` — async PostgreSQL URLs.
-- `JWT_SECRET_KEY` — required strong secret in production; `JWT_*` claims config.
-- `CORS_ORIGINS` — comma-separated explicit origins (credentials enabled).
-- `LLM_PROVIDER` — `fake` (offline deterministic demo brain + tests) or `openai`.
+- `DATABASE_URL` / `TEST_DATABASE_URL` — async PostgreSQL connection strings.
+- `JWT_SECRET_KEY` — signing secret (must be strong in production).
+- `CORS_ORIGINS` — comma-separated allowed origins.
+- `LLM_PROVIDER` — `fake` (default, offline) or `openai`.
 - `OPENAI_API_KEY`, `OPENAI_DEFAULT_MODEL`, `ALLOWED_MODELS`.
-- Guardrails: `MAX_AGENT_ITERATIONS_LIMIT`, `MAX_EXECUTION_TIMEOUT_SECONDS`,
-  `MAX_TOOL_TIMEOUT_SECONDS`, `MAX_TOOL_OUTPUT_CHARS`, `MAX_TOKEN_BUDGET_LIMIT`.
+- Limits: `MAX_AGENT_ITERATIONS_LIMIT`, `MAX_EXECUTION_TIMEOUT_SECONDS`, `MAX_TOOL_TIMEOUT_SECONDS`, `MAX_TOOL_OUTPUT_CHARS`, `MAX_TOKEN_BUDGET_LIMIT`.
 - `TOOL_UPLOAD_DIR`, `MAX_UPLOAD_FILE_BYTES`.
 
-## Testing
+## Tests and linting
 
-### Backend (offline; integration needs PostgreSQL)
+Backend (unit tests need nothing; integration tests use `agent_engine_test` in PostgreSQL):
 
 ```bash
 cd backend
@@ -132,14 +131,7 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-- Unit tests are pure/in-memory (security, lifecycle, tools, guardrails,
-  orchestrator, mocked OpenAI SDK, demo provider).
-- Integration tests run against a **real** `agent_engine_test` database; the
-  session fixture runs `alembic upgrade head` and truncates tables per test.
-  The root `tests/conftest.py` forces `DATABASE_URL` to the test DB and
-  `LLM_PROVIDER=fake` before the app is imported.
-
-### Frontend
+Frontend:
 
 ```bash
 cd frontend
@@ -147,66 +139,42 @@ pnpm lint
 pnpm build
 ```
 
-## Demo walkthroughs
+## Quick demos
 
-### Demo A — normal multi-step calculation
+1. **Normal calculation:** Sign in, go to **Run Agent**, select **Research Assistant**, and submit *"What was the percentage increase from 80 to 100?"* It calls `calculator` with `{"operation":"percentage_change","a":80,"b":100}` and returns `25`. Open the trace to inspect each step (`llm_call -> tool_call -> llm_call -> final_response`).
+2. **Adding a custom tool:** Follow [`docs/tool-development.md`](docs/tool-development.md) to subclass `BaseTool` and register it without touching `orchestrator.py`.
+3. **Failure handling:** Ask the agent to read `../../etc/passwd`. The sandboxed file tool blocks the path traversal and records a safe error step with no file contents leaked.
 
-1. Sign in and open **Agents → Research Assistant** (seeded with
-   `calculator`, `date_time`, `text_file_reader`).
-2. Open **Run Agent**, choose it, and submit:
-   > What was the percentage increase from 80 to 100?
-3. The engine calls `calculator` with
-   `{"operation":"percentage_change","a":80,"b":100}`, gets `25`, and answers
-   **“The result is 25.”** Open the execution to see the ordered timeline
-   (`llm_call → tool_call → llm_call → final_response`).
-
-### Demo B — add/show a tool contract
-
-Follow [`docs/tool-development.md`](docs/tool-development.md) to add a
-`word_count` tool without touching the orchestrator, restart the backend
-(metadata syncs to `tools`), enable it on an agent, and call it. The tool's
-JSON Schema appears in **Tools** and in the agent form.
-
-### Demo C — controlled failure / safety trace
-
-- Ask the Research Assistant to read `../../etc/passwd` (or any path escaping
-  its sandbox). The file tool rejects the path; the trace records a
-  `tool_error`/`guardrail_block` step with a safe message and no file contents.
-- Stop the database or point the provider at a bad key to see a persisted
-  `failed`/`timed_out` execution with a safe `error_code` and full step trace.
-
-## Docker
+## Running with Docker
 
 ```bash
-# Dev database
+# Dev database only
 docker compose up -d db
 
-# Full production-style stack (requires JWT_SECRET_KEY in .env)
+# Full stack (requires JWT_SECRET_KEY in .env)
 docker compose -f docker-compose.prod.yml up --build -d
-docker compose -f docker-compose.prod.yml ps
 curl http://localhost:8000/health/ready
 ```
 
-The backend image runs migrations via `start.sh` when `RUN_MIGRATIONS=true`;
-the frontend image serves the Next.js standalone build as a non-root user.
-For a VPS with automatic HTTPS and same-origin `/api` routing, see
-[`docs/deployment.md`](docs/deployment.md).
+For HTTPS / VPS / PaaS deployment notes, see [`docs/deployment.md`](docs/deployment.md).
 
-## Documentation
+## Docs
 
 - [Architecture](docs/architecture.md)
 - [Execution lifecycle](docs/execution-lifecycle.md)
 - [Database design](docs/database-design.md)
 - [API reference](docs/api-reference.md)
-- [Tool development](docs/tool-development.md)
-- [Deployment](docs/deployment.md)
-- [Design decisions D-01…D-14](docs/design-decisions.md) and [ADRs](docs/decisions/)
-- [Live progress / handoff](docs/continuity/STATUS.md)
+- [Tool development guide](docs/tool-development.md)
+- [Deployment guide](docs/deployment.md)
+- [Design decisions](docs/design-decisions.md) and [ADRs](docs/decisions/)
 
 ## Security notes
 
-- Passwords are hashed with Argon2id; JWTs use HS256 with `iss`/`aud`/`exp`/`sub`.
-- Cross-user access returns **404** (never 403); every owner query filters by `user_id`.
-- Tools receive no DB session or request; the file tool is confined per user.
-- Secrets, SQL errors, and tracebacks are never returned to clients; trace
-  previews are redacted and length-bounded.
+- Passwords are hashed with Argon2id; JWTs use HS256 with `iss`, `aud`, `exp`, and `sub`.
+- All user-owned queries filter by `user_id`; missing or cross-user resources return `404` instead of `403`.
+- Tools never receive a DB session or HTTP request; `text_file_reader` checks resolved path containment per user.
+- Secrets, SQL errors, and tracebacks are never returned to clients or written unredacted to traces.
+
+## License
+
+[MIT](LICENSE)

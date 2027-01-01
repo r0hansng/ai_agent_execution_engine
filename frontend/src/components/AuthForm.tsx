@@ -41,18 +41,18 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <div className="w-full max-w-sm">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-base font-bold text-white">
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-sm bg-black text-sm font-bold text-white">
           AE
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-xl font-semibold tracking-tight text-black">
           Agent Execution Engine
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {isRegister ? "Create your account to start building agents." : "Sign in to your workspace."}
+        <p className="mt-1 text-sm text-neutral-600">
+          {isRegister ? "Create an account." : "Sign in to continue."}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-md border border-neutral-300 bg-white p-6">
         {error && <Alert tone="error">{error}</Alert>}
 
         <Field label="Email" htmlFor="email">
@@ -88,18 +88,18 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? "Create account" : "Sign in"}
         </Button>
 
-        <p className="text-center text-sm text-slate-500">
+        <p className="text-center text-sm text-neutral-600">
           {isRegister ? (
             <>
               Already have an account?{" "}
-              <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
+              <Link href="/login" className="font-medium text-black underline underline-offset-2">
                 Sign in
               </Link>
             </>
           ) : (
             <>
               New here?{" "}
-              <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-500">
+              <Link href="/register" className="font-medium text-black underline underline-offset-2">
                 Create an account
               </Link>
             </>

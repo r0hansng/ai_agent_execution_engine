@@ -32,21 +32,21 @@ export default function DocsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <a href={SWAGGER_URL} target="_blank" rel="noreferrer" className="block">
-          <Card className="h-full p-5 transition-shadow hover:shadow-md">
-            <h2 className="text-sm font-semibold text-indigo-600">Interactive API docs ↗</h2>
-            <p className="mt-1 text-sm text-slate-500">
+          <Card className="h-full p-5 transition-colors hover:border-black">
+            <h2 className="text-sm font-semibold text-black">Interactive API docs ↗</h2>
+            <p className="mt-1 text-sm text-neutral-600">
               OpenAPI / Swagger UI for every endpoint and schema.
             </p>
-            <p className="mt-2 break-all font-mono text-[11px] text-slate-400">{SWAGGER_URL}</p>
+            <p className="mt-2 break-all font-mono text-[11px] text-neutral-500">{SWAGGER_URL}</p>
           </Card>
         </a>
         <a href={HEALTH_URL} target="_blank" rel="noreferrer" className="block">
-          <Card className="h-full p-5 transition-shadow hover:shadow-md">
-            <h2 className="text-sm font-semibold text-emerald-600">Health endpoint ↗</h2>
-            <p className="mt-1 text-sm text-slate-500">
+          <Card className="h-full p-5 transition-colors hover:border-black">
+            <h2 className="text-sm font-semibold text-black">Health endpoint ↗</h2>
+            <p className="mt-1 text-sm text-neutral-600">
               Readiness probe that verifies database connectivity.
             </p>
-            <p className="mt-2 break-all font-mono text-[11px] text-slate-400">{HEALTH_URL}</p>
+            <p className="mt-2 break-all font-mono text-[11px] text-neutral-500">{HEALTH_URL}</p>
           </Card>
         </a>
       </div>

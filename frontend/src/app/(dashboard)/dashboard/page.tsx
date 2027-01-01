@@ -14,13 +14,11 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
-function StatCard({ label, value, accent }: { label: string; value: number; accent?: string }) {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
     <Card className="px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${accent ?? "text-slate-900"}`}>
-        {value}
-      </p>
+      <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums text-black">{value}</p>
     </Card>
   );
 }
@@ -61,16 +59,16 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <StatCard label="Total runs" value={data.total_executions} />
-            <StatCard label="Completed" value={data.completed_executions} accent="text-emerald-600" />
-            <StatCard label="Failed" value={data.failed_executions} accent="text-red-600" />
-            <StatCard label="Timed out" value={data.timed_out_executions} accent="text-amber-600" />
-            <StatCard label="Agents" value={data.agent_count} accent="text-indigo-600" />
+            <StatCard label="Completed" value={data.completed_executions} />
+            <StatCard label="Failed" value={data.failed_executions} />
+            <StatCard label="Timed out" value={data.timed_out_executions} />
+            <StatCard label="Agents" value={data.agent_count} />
           </div>
 
           <Card>
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h2 className="text-sm font-semibold text-slate-900">Recent executions</h2>
-              <Link href="/executions" className="text-sm font-medium text-indigo-600 hover:text-indigo-500">
+            <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+              <h2 className="text-sm font-semibold text-black">Recent executions</h2>
+              <Link href="/executions" className="text-sm font-medium text-black underline underline-offset-2">
                 View all
               </Link>
             </div>
@@ -111,7 +109,7 @@ export default function DashboardPage() {
                         <td className="px-5 py-3">
                           <Link
                             href={`/executions/${execution.id}`}
-                            className="font-medium text-slate-800 hover:text-indigo-600"
+                            className="font-medium text-black hover:underline"
                           >
                             {truncate(execution.task, 64)}
                           </Link>

@@ -95,7 +95,7 @@ export default function ExecutionsPage() {
         )}
 
         {error && (
-          <div className="p-5 text-sm text-red-600">
+          <div className="p-5 text-sm font-medium text-black">
             {error.message}{" "}
             <button onClick={reload} className="font-medium underline">
               Retry
@@ -135,7 +135,7 @@ export default function ExecutionsPage() {
                       <td className="px-5 py-3.5">
                         <Link
                           href={`/executions/${execution.id}`}
-                          className="font-medium text-slate-800 hover:text-indigo-600"
+                          className="font-medium text-black hover:underline"
                         >
                           {truncate(execution.task, 72)}
                         </Link>

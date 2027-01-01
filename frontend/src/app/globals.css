@@ -10,8 +10,8 @@ body {
 }
 
 body {
-  background-color: #f6f7f9;
-  color: #111827;
+  background-color: #ffffff;
+  color: #000000;
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
@@ -26,18 +26,16 @@ pre,
     monospace;
 }
 
-/* Thin, neutral scrollbars for JSON/trace panels. */
 pre {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #a3a3a3 transparent;
 }
 pre::-webkit-scrollbar {
   height: 8px;
   width: 8px;
 }
 pre::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 8px;
+  background: #a3a3a3;
 }
 
 @keyframes spin {
@@ -47,18 +45,4 @@ pre::-webkit-scrollbar-thumb {
 }
 .animate-spin-slow {
   animation: spin 0.9s linear infinite;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.animate-fade-in {
-  animation: fade-in 0.18s ease-out both;
 }

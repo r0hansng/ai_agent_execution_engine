@@ -99,7 +99,7 @@ export default function RunAgentPage() {
                 id="agent"
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
               >
                 {agents.map((agent) => (
                   <option key={agent.id} value={agent.id} disabled={!agent.is_enabled}>
@@ -131,7 +131,7 @@ export default function RunAgentPage() {
                 <button
                   type="button"
                   onClick={() => setTask(SUGGESTED_TASK)}
-                  className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
+                  className="text-xs font-medium text-black underline underline-offset-2"
                 >
                   Use example: 80 → 100
                 </button>
@@ -163,15 +163,15 @@ export default function RunAgentPage() {
       )}
 
       {result && (
-        <Card className="mt-6 animate-fade-in">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <Card className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4">
             <div className="flex items-center gap-3">
-              <h2 className="text-sm font-semibold text-slate-900">Result</h2>
+              <h2 className="text-sm font-semibold text-black">Result</h2>
               <StatusBadge status={result.status} />
             </div>
             <Link
               href={`/executions/${result.id}`}
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
+              className="text-sm font-medium text-black underline underline-offset-2"
             >
               View trace timeline →
             </Link>
@@ -179,7 +179,7 @@ export default function RunAgentPage() {
 
           <div className="space-y-4 p-5">
             {result.final_output ? (
-              <div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 ring-1 ring-slate-200">
+              <div className="whitespace-pre-wrap rounded-md border border-neutral-200 bg-neutral-50 p-4 text-sm leading-relaxed text-black">
                 {result.final_output}
               </div>
             ) : (

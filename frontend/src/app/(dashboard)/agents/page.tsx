@@ -114,7 +114,7 @@ export default function AgentsPage() {
                       <td className="px-5 py-3.5">
                         <Link
                           href={`/agents/${agent.id}`}
-                          className="font-medium text-slate-900 hover:text-indigo-600"
+                          className="font-medium text-black hover:underline"
                         >
                           {agent.name}
                         </Link>
@@ -152,7 +152,7 @@ export default function AgentsPage() {
                           </Link>
                           <Button
                             variant="ghost"
-                            className="px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
+                            className="px-2.5 py-1.5 text-xs text-black hover:underline"
                             loading={deletingId === agent.id}
                             onClick={() => void handleDelete(agent)}
                           >

@@ -149,7 +149,7 @@ export function AgentForm({ agent }: { agent?: Agent }) {
           <Field label="Model" htmlFor="model">
             <select
               id="model"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
               value={model}
               onChange={(e) => setModel(e.target.value)}
             >
@@ -198,12 +198,12 @@ export function AgentForm({ agent }: { agent?: Agent }) {
           />
         </Field>
 
-        <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+        <label className="flex items-center gap-2.5 text-sm font-medium text-black">
           <input
             type="checkbox"
             checked={isEnabled}
             onChange={(e) => setIsEnabled(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-neutral-400 accent-black"
           />
           Agent enabled (disabled agents cannot be run)
         </label>
@@ -211,13 +211,13 @@ export function AgentForm({ agent }: { agent?: Agent }) {
 
       <div className="space-y-4">
         <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Enabled tools</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="text-sm font-semibold text-black">Enabled tools</h2>
+          <p className="mt-1 text-xs text-neutral-600">
             The agent may only call tools checked here. Tool schemas are sent to the model.
           </p>
           <div className="mt-4 space-y-2.5">
             {toolsLoading && (
-              <div className="flex items-center gap-2 text-sm text-slate-400">
+              <div className="flex items-center gap-2 text-sm text-neutral-500">
                 <Spinner className="h-4 w-4" /> Loading tools…
               </div>
             )}
@@ -226,21 +226,21 @@ export function AgentForm({ agent }: { agent?: Agent }) {
               return (
                 <label
                   key={tool.name}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
-                    checked ? "border-indigo-300 bg-indigo-50/60" : "border-slate-200 hover:bg-slate-50"
+                  className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors ${
+                    checked ? "border-black bg-neutral-50" : "border-neutral-200 hover:border-neutral-400"
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleTool(tool.name)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 h-4 w-4 rounded border-neutral-400 accent-black"
                   />
                   <span>
-                    <span className="block font-mono text-xs font-semibold text-slate-800">
+                    <span className="block font-mono text-xs font-semibold text-black">
                       {tool.name}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                    <span className="mt-0.5 block text-xs leading-relaxed text-neutral-600">
                       {tool.description}
                     </span>
                   </span>

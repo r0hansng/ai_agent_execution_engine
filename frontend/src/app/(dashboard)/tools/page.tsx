@@ -32,7 +32,7 @@ function ToolCard({ tool }: { tool: ToolInfo }) {
         <button
           type="button"
           onClick={() => setShowSchema((v) => !v)}
-          className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
+          className="text-xs font-medium text-black underline underline-offset-2"
         >
           {showSchema ? "Hide JSON schema" : "View JSON schema"}
         </button>
@@ -62,7 +62,7 @@ export default function ToolsPage() {
         </div>
       )}
 
-      {error && <p className="text-sm text-red-600">{error.message}</p>}
+      {error && <p className="text-sm font-medium text-black">{error.message}</p>}
 
       {tools && tools.length === 0 && (
         <Card>

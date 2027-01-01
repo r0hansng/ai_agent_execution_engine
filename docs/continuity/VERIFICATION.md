@@ -7,6 +7,8 @@ unless noted. This is evidence, not a changelog.
 
 ## Phase 00 — Repository, continuity & dev environment (2027-01-01)
 
+**Commit:** `0f34b321e8b1c9a39ea32b86fe9799d40c41226d` (tag `phase-00`).
+
 **Environment**
 
 - Host: macOS arm64; system Python 3.9.6 (not used); uv 0.11.8; Docker 29.10.2 / Compose v5.8.1; Node v26.13.0.

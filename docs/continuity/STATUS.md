@@ -15,7 +15,7 @@
 
 | Phase | Name | Status | Commit / Tag | Last gate result |
 | --- | --- | --- | --- | --- |
-| 00 | Repo, continuity & dev environment | ✅ VERIFIED | tag `phase-00` | ruff ✅ · pytest 3 passed ✅ · live/ready 200 ✅ · docker build/run ✅ |
+| 00 | Repo, continuity & dev environment | ✅ VERIFIED | `0f34b32` · tag `phase-00` | ruff ✅ · pytest 3 passed ✅ · live/ready 200 ✅ · docker build/run ✅ |
 | 01 | DB foundation, auth & ownership | ⏳ NOT_STARTED | — | — |
 | 02 | Agent CRUD + tool metadata tables | ⏳ NOT_STARTED | — | — |
 | 03 | LLM provider abstraction | ⏳ NOT_STARTED | — | — |

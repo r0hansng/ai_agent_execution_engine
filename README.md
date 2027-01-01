@@ -71,6 +71,7 @@ frontend/                 Next.js 16 App Router UI (thin REST client)
 docs/                     Architecture, lifecycle, database, API, tool guide, deployment, ADRs
 docker-compose.yml        Local PostgreSQL (+ optional backend profile)
 docker-compose.prod.yml   Full-stack db + backend + frontend
+Makefile                  Run setup, dev, migrate, seed, tests, and lint from repo root
 .github/workflows/ci.yml  GitHub Actions CI (Ruff, pytest, ESLint, Next.js build)
 .env.example              Environment template (copy to root .env)
 ```
@@ -79,26 +80,32 @@ docker-compose.prod.yml   Full-stack db + backend + frontend
 
 You need Docker, [`uv`](https://docs.astral.sh/uv/), and Node 20.9+ with `pnpm`.
 
+The easiest way is from the repo root using `make` (no need to `cd` into subdirectories):
+
 ```bash
-# 1. Copy env file and set a JWT_SECRET_KEY (at least 32 chars)
-cp .env.example .env
-# Note: if host port 5432 is already in use, set POSTGRES_HOST_PORT=5433
-# and use port 5433 in DATABASE_URL and TEST_DATABASE_URL.
+# First time only: creates .env (if missing), starts Postgres, installs deps,
+# runs migrations, and seeds the demo user and agent.
+make setup
 
-# 2. Start PostgreSQL
-docker compose up -d db
+# Run Postgres + backend (http://localhost:8000/docs) + frontend (http://localhost:3000)
+make dev
+```
 
-# 3. Start backend
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run python -m app.scripts.seed_demo
-uv run uvicorn app.main:app --reload         # http://localhost:8000/docs
+Press `Ctrl+C` to stop both servers. If host port `5432` is already in use, set `POSTGRES_HOST_PORT=5433` in `.env` and use port `5433` in `DATABASE_URL` and `TEST_DATABASE_URL` before running `make setup` / `make dev`.
 
-# 4. Start frontend (in another terminal)
-cd frontend
-pnpm install
-pnpm dev                                     # http://localhost:3000
+Other root commands (run `make help` for the full list):
+
+```bash
+make migrate   # apply Alembic migrations
+make seed      # seed demo user + Research Assistant (idempotent)
+make backend   # run only FastAPI (:8000)
+make frontend  # run only Next.js (:3000)
+make test      # run backend pytest suite
+make lint      # run Ruff + ESLint
+make build     # build Next.js production bundle
+make check     # lint + test + build
+make prod      # full stack via docker-compose.prod.yml
+make stop      # stop Docker Compose services
 ```
 
 Go to <http://localhost:3000> and sign in with the seeded demo account:
@@ -122,22 +129,15 @@ See [`.env.example`](.env.example) for the full list. The main ones are:
 
 ## Tests and linting
 
-Backend (unit tests need nothing; integration tests use `agent_engine_test` in PostgreSQL):
+Run from the repo root (unit tests need nothing; integration tests use `agent_engine_test` in PostgreSQL):
 
 ```bash
-cd backend
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
+make test
+make lint
+make build
 ```
 
-Frontend:
-
-```bash
-cd frontend
-pnpm lint
-pnpm build
-```
+Or run everything together with `make check`.
 
 ## Quick demos
 

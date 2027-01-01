@@ -116,3 +116,67 @@ class DomainValidationError(AppError):
 
     code = "VALIDATION_ERROR"
     status_code = 422
+
+
+# --------------------------------------------------------------------------- #
+# Engine control-flow errors (caught by the executor and persisted as the
+# execution/step error code; they are not normally rendered as HTTP errors).
+# --------------------------------------------------------------------------- #
+class EngineError(Exception):
+    """Base class for expected engine/guardrail stop conditions."""
+
+    code: str = "ENGINE_ERROR"
+
+    def __init__(self, message: str | None = None, *, code: str | None = None) -> None:
+        super().__init__(message or self.code)
+        self.message = message or self.code
+        if code is not None:
+            self.code = code
+
+
+class MaxIterationsExceededError(EngineError):
+    """The agent loop reached its iteration cap without a final answer."""
+
+    code = "MAX_ITERATIONS_EXCEEDED"
+
+
+class ExecutionTimeoutError(EngineError):
+    """The total execution deadline was exceeded."""
+
+    code = "EXECUTION_TIMEOUT"
+
+
+class TokenBudgetExceededError(EngineError):
+    """The configured token budget was exhausted (or context limit hit)."""
+
+    code = "TOKEN_BUDGET_EXCEEDED"
+
+
+class ToolPermissionDeniedError(EngineError):
+    """A tool call violated the allowlist/permission policy."""
+
+    code = "TOOL_PERMISSION_DENIED"
+
+
+class UnknownToolError(ToolPermissionDeniedError):
+    """The model requested a tool name that is not registered."""
+
+    code = "UNKNOWN_TOOL"
+
+
+class ToolNotAllowedError(ToolPermissionDeniedError):
+    """The requested tool exists but is not enabled for this agent."""
+
+    code = "TOOL_NOT_ALLOWED"
+
+
+class ToolArgumentValidationError(EngineError):
+    """Tool arguments failed Pydantic validation."""
+
+    code = "INVALID_TOOL_ARGUMENTS"
+
+
+class ToolExecutionError(EngineError):
+    """A tool raised during execution (or timed out)."""
+
+    code = "TOOL_EXECUTION_ERROR"

@@ -85,3 +85,18 @@ unless noted. This is evidence, not a changelog.
 **Design note:** Tool enablement is validated against the persisted `tools` table in Phase 02; the table is empty until the Phase 04 startup registry sync. Tests insert tool rows via the `tool_factory` fixture. This avoids a forward dependency on the not-yet-built `ToolRegistry` while preserving the 422 contract.
 
 **Conclusion:** Phase 02 exit criteria met. Proceed to Phase 03.
+
+---
+
+## Phase 03 — LLM provider abstraction (2027-01-01)
+
+**Commit:** tag `phase-03` (SHA in STATUS after checkpoint).
+
+**Commands & results**
+
+1. Inspected installed `openai==3.77.0`: all error classes present; Chat Completions usage fields are `prompt_tokens`/`completion_tokens`; tool calls at `message.tool_calls[].function.arguments`; SDK errors require an `httpx2.Response` in `__init__` (tests build instances via `__new__`).
+2. Added `llm/schemas.py`, `base.py`, `errors.py`, `openai_provider.py`, `fake_provider.py`; added engine control errors to `core/exceptions.py`.
+3. `uv run ruff check .` + format check → clean.
+4. `uv run pytest` → **63 passed** (new `test_openai_provider.py` 15: final text, single + multiple tool calls, malformed/non-object args, empty final, no choices, message conversion, and 7 SDK→domain error translations with retry flags).
+
+**Conclusion:** Phase 03 exit criteria met — Fake and mocked OpenAI providers satisfy one ABC. Proceed to Phase 04.

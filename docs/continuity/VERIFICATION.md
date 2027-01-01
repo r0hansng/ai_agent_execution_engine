@@ -37,3 +37,31 @@ unless noted. This is evidence, not a changelog.
 - Removed out-of-context `readme = "../README.md"` from `pyproject.toml` for Docker; regenerated `uv.lock`.
 
 **Conclusion:** Phase 00 exit criteria met. Proceed to Phase 01.
+
+---
+
+## Phase 01 — Database foundation, auth & ownership (2027-01-01)
+
+**Commit:** tag `phase-01` (SHA recorded after the checkpoint commit).
+
+**Setup note:** The reused volume contained a stale `alembic_version=0001_create_users` + `users` table from a vanished prior attempt. Reset the **dev** `public` schema (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) so this repo's migration history is authoritative. Test DB was empty.
+
+**Commands & results**
+
+1. `uv run alembic revision --autogenerate --rev-id=0001 -m "create users table"` → detected `users` + unique `ix_users_email`; generated `0001_create_users_table.py` (inspected: UUID PK, TIMESTAMPTZ, unique email index).
+2. `uv run alembic upgrade head` (dev) → `0001`; `\d users` confirms columns/indexes.
+3. `uv run ruff check .` → clean (auto-fixed import order + PEP 695 generic); `ruff format --check .` → clean.
+4. `uv run pytest` → **25 passed in ~1.8s**:
+   - `tests/unit/test_security.py` — 8 (Argon2 hash/verify/salt/garbage; JWT roundtrip/garbage/expired/wrong-audience/bad-signature).
+   - `tests/integration/test_auth_api.py` — 14 (register 201+cookie, email normalization, duplicate 409, 422 validation, login + bad/unknown credentials 401, `/me` Bearer + cookie + missing/garbage/expired, logout 204 clears cookie, parametrized token↔user id).
+   - `tests/unit/test_health_and_errors.py` — 3 (still green).
+5. Live uvicorn :8013 + curl against dev DB: register 201 (body token + `Set-Cookie HttpOnly; SameSite=lax`), cookie `/me` 200, duplicate email 409 envelope.
+6. Test DB `agent_engine_test` auto-migrated to `0001` by the session-scoped Alembic fixture; per-test `TRUNCATE ... CASCADE` isolation verified by unique-email tests.
+
+**Infra added for tests**
+
+- Root `tests/conftest.py` loads root `.env`, forces `DATABASE_URL=$TEST_DATABASE_URL`, `LLM_PROVIDER=fake`, `APP_ENV=test` before app import.
+- `tests/integration/conftest.py`: session sync fixture runs `alembic upgrade head` in a subprocess; function async fixture truncates all metadata tables; `client` httpx `ASGITransport`.
+- `asyncio_default_fixture_loop_scope` / `asyncio_default_test_loop_scope = session` to keep the global async engine pool on one loop.
+
+**Conclusion:** Phase 01 exit criteria met (migration creates `users`; auth + ownership foundation green). Proceed to Phase 02.

@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .api.deps import engine
 from .api.errors import register_error_handling
+from .api.routes import auth as auth_routes
 from .api.routes import health
 from .core.config import get_settings
 
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
     register_error_handling(app)
 
     app.include_router(health.router)
+    app.include_router(auth_routes.router, prefix="/api/v1")
 
     @app.get("/", include_in_schema=False)
     async def root() -> dict[str, str]:

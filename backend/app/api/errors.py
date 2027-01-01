@@ -20,6 +20,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ..core.exceptions import AppError
+
 logger = logging.getLogger("app.errors")
 
 #: Request id for the current task/request; structured logging binds this.
@@ -153,6 +155,16 @@ async def validation_exception_handler(
     )
 
 
+async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+    """Translate a typed domain error into the uniform envelope."""
+    request_id = current_request_id(request)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_body(exc.code, exc.message, request_id),
+        headers={"X-Request-ID": request_id},
+    )
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     request_id = current_request_id(request)
     # Full traceback goes to server logs only — never to the client.
@@ -172,6 +184,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 def register_error_handling(app: FastAPI) -> None:
     """Install middleware and exception handlers on the application."""
     app.add_middleware(RequestIDMiddleware)
+    app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

@@ -35,6 +35,10 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+# The app owns a process-wide async engine/connection pool; run the whole
+# suite on one event loop so pooled asyncpg connections never cross loops.
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 addopts = "-ra"
 filterwarnings = [
     "ignore::DeprecationWarning",

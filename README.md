@@ -1,5 +1,9 @@
 # AI Agent Execution Engine
 
+[![CI](https://github.com/r0hansng/ai_agent_execution_engine/actions/workflows/ci.yml/badge.svg)](https://github.com/r0hansng/ai_agent_execution_engine/actions/workflows/ci.yml)
+![Python 3.13](https://img.shields.io/badge/python-3.13-black)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
+
 A framework-free, fully traced **AI harness / agent execution engine**. Users
 configure agents (instructions, model, limits, allowed tools), submit tasks,
 and a custom Python loop runs **LLM call → validation → permission check →
@@ -11,6 +15,25 @@ and safe error is persisted in PostgreSQL. The entire backend test suite runs
 > **Status:** Phases 00–09 complete. Backend **134 tests passing**, frontend
 > lints and builds cleanly, and the full stack runs with no OpenAI key via a
 > deterministic demo provider.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Next.js 16 UI"] -->|REST + HttpOnly JWT| API["FastAPI (api/)"]
+  API --> SVC["Services"]
+  SVC --> REPO["Repositories"]
+  REPO --> DB[("PostgreSQL 18")]
+  SVC --> ENG["Orchestrator (engine/)"]
+  ENG --> LLM["LLM Provider\n(OpenAI / Fake)"]
+  ENG --> TOOLS["Tool Registry\n(calculator, date_time, file)"]
+  ENG --> GUARD["Guardrails\n(limits, policy, retry, redaction)"]
+```
+
+### Why these design choices?
+- **No LangChain / LangGraph / CrewAI:** The core loop (`engine/orchestrator.py`) is plain, readable Python with zero FastAPI or SQLAlchemy imports — easy to test, trace, and explain.
+- **No Redis / job queue in v1:** Synchronous `POST /api/v1/executions` with async I/O keeps the modular monolith simple while PostgreSQL stays the single source of truth.
+- **Short DB transactions:** Sessions are never held open across LLM or tool calls; each read/write uses its own brief scope.
 
 ## Features
 

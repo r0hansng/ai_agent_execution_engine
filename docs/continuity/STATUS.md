@@ -5,11 +5,11 @@
 
 ## Current State
 
-- **Active phase:** `PHASE 04 — Tool Contract, Registry & Safe Built-in Tools`
-- **Phase 03:** ✅ **VERIFIED** (LLM abstraction + OpenAI adapter + fake; tag `phase-03`)
-- **Next action:** Build `tools/base.py`, `tools/registry.py`, the three tools, startup metadata sync, tools service/route, and tool tests.
+- **Active phase:** `PHASE 05 — Execution Persistence & Core Execution Engine`
+- **Phase 04:** ✅ **VERIFIED** (tool contract/registry/3 safe tools + startup sync; tag `phase-04`)
+- **Next action:** Execution/message models + migration `0003`, lifecycle state machine, state, pure orchestrator, execution repo, executor, execution service/routes, engine + API tests.
 - **Blocker:** None.
-- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0002`. Root `.env` present (gitignored).
+- **Machine note:** PostgreSQL host port **5433** (5432 taken). DBs at `0002`; dev `tools` table seeded with 3 built-ins. Root `.env` present.
 
 ## Phase Tracker
 
@@ -18,8 +18,9 @@
 | 00 | Repo, continuity & dev environment | ✅ VERIFIED | `0f34b32` · tag `phase-00` | ruff ✅ · 3 tests ✅ · live/ready 200 ✅ · docker build/run ✅ |
 | 01 | DB foundation, auth & ownership | ✅ VERIFIED | `c3e5447` · tag `phase-01` | ruff ✅ · **25 passed** ✅ · `alembic upgrade head` ✅ · live auth flow ✅ |
 | 02 | Agent CRUD + tool metadata tables | ✅ VERIFIED | `38e7074` · tag `phase-02` | ruff ✅ · **48 passed** ✅ · migration `0002` no-drift ✅ |
-| 03 | LLM provider abstraction | ✅ VERIFIED | tag `phase-03` (sha in VERIFICATION) | ruff ✅ · **63 passed** (+15 provider) ✅ |
-| 04 | Tool contract, registry, built-in tools | ⏳ NOT_STARTED | — | — |
+| 03 | LLM provider abstraction | ✅ VERIFIED | `c196b7c` · tag `phase-03` | ruff ✅ · **63 passed** (+15 provider) ✅ |
+| 04 | Tool contract, registry, built-in tools | ✅ VERIFIED | tag `phase-04` (sha in VERIFICATION) | ruff ✅ · **90 passed** (+27 tool/registry/tools-api) ✅ · live sync ✅ |
+| 05 | Execution persistence + core engine | ⏳ NOT_STARTED | — | — |
 | 05 | Execution persistence + core engine | ⏳ NOT_STARTED | — | — |
 | 06 | Reliability, guardrails, idempotency | ⏳ NOT_STARTED | — | — |
 | 07 | Observability + dashboard summary | ⏳ NOT_STARTED | — | — |
@@ -48,9 +49,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest                                # integration auto-migrates test DB
 ```
 
-## Last Handoff Note (Phase 03)
+## Last Handoff Note (Phase 04)
 
-- Added `llm/schemas.py` (`ToolCall/LLMMessage/LLMResponse`), `llm/base.py` ABC, `llm/errors.py` (retryable provider hierarchy), `llm/openai_provider.py` (Chat Completions adapter, message/tool conversion, usage+request-id, full SDK error translation, SDK retries disabled), `llm/fake_provider.py` (FIFO scripted + call log + response builders).
-- Added engine control errors to `core/exceptions.py` (timeout/max-iter/token-budget/tool permission).
-- `tests/unit/test_openai_provider.py` — 15 tests with stub async client (text, 1/many tool calls, malformed JSON, empty final, no choices, message conversion, 7 error translations). Full suite **63 passed**.
-- **Next:** Phase 04 — see `HANDOFF.md` for the tool contract, registry schema format, sandbox rules, and startup upsert.
+- Added `tools/base.py` (`ToolContext` frozen dataclass + `BaseTool` schema export), `tools/registry.py` (`ToolRegistry`, duplicate guard, `schemas_for`, process `tool_registry` with 3 built-ins), and `implementations/{calculator,date_time,text_file_reader}.py` (no eval; finite checks; tz validation; per-user path containment + extension/size/output caps).
+- Added `schemas/tool.py`, `ToolService` (registry reads + `sync_registry_to_db`), `/api/v1/tools` 2 endpoints; `main.lifespan` now syncs tool metadata in a short session (failures logged, don't kill liveness).
+- Tests: `test_tool_registry.py` (5), `test_tools.py` (18), `test_tools_api.py` (4). Full suite **90 passed**; live server synced 3 rows to dev `tools`.
+- **Next:** Phase 05 — the core engine. See `HANDOFF.md` for model columns, orchestrator callback/persistence design, and required tests.

@@ -100,3 +100,24 @@ unless noted. This is evidence, not a changelog.
 4. `uv run pytest` → **63 passed** (new `test_openai_provider.py` 15: final text, single + multiple tool calls, malformed/non-object args, empty final, no choices, message conversion, and 7 SDK→domain error translations with retry flags).
 
 **Conclusion:** Phase 03 exit criteria met — Fake and mocked OpenAI providers satisfy one ABC. Proceed to Phase 04.
+
+---
+
+## Phase 04 — Tool contract, registry & built-in tools (2027-01-01)
+
+**Commit:** tag `phase-04` (SHA in STATUS after checkpoint).
+
+**Commands & results**
+
+1. `uv run ruff check .` + format → clean.
+2. `uv run pytest` → **90 passed in ~3.5s**: registry 5, tools 18, tools API 4, plus prior 63.
+3. Live uvicorn :8014: startup lifespan synced tools; authenticated `GET /api/v1/tools` → `[calculator, date_time, text_file_reader]`; dev DB `tools` has 3 enabled rows.
+
+**Notes**
+
+- Fixed relative-import depth in tool implementations (`...core`, not `....core`).
+- Tools receive only frozen `ToolContext(user_id, execution_id, upload_dir)`; no session/request.
+- `text_file_reader` enforces per-user root containment (`is_relative_to`), extension allowlist, byte cap, and output char cap with `truncated`.
+- Lifespan sync failures are logged but do not kill `/health/live`; `/health/ready` still reflects DB state.
+
+**Conclusion:** Phase 04 exit criteria met. Proceed to Phase 05.

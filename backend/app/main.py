@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -9,20 +10,29 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
-from .api.deps import engine
+from .api.deps import async_session_factory, engine
 from .api.errors import register_error_handling
 from .api.routes import agents as agents_routes
 from .api.routes import auth as auth_routes
 from .api.routes import health
+from .api.routes import tools as tools_routes
 from .core.config import get_settings
+from .services.tool_service import ToolService
+
+logger = logging.getLogger("app.startup")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    """Startup/shutdown hooks.
+    """Startup: sync built-in tool metadata. Shutdown: dispose the pool."""
+    try:
+        async with async_session_factory() as session:
+            count = await ToolService(session).sync_registry_to_db()
+        logger.info("tool_metadata_synced", extra={"count": count})
+    except Exception:
+        # /health/ready will report the database as unavailable.
+        logger.exception("tool_metadata_sync_failed")
 
-    Phase 04 adds built-in tool registration + tool-metadata upsert here.
-    """
     yield
     # Close the connection pool cleanly on shutdown.
     await engine.dispose()
@@ -58,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth_routes.router, prefix="/api/v1")
     app.include_router(agents_routes.router, prefix="/api/v1")
+    app.include_router(tools_routes.router, prefix="/api/v1")
 
     @app.get("/", include_in_schema=False)
     async def root() -> dict[str, str]:

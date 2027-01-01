@@ -1,0 +1,58 @@
+# Local development database only. The full-stack production stack lives in
+# docker-compose.prod.yml (Phase 09).
+services:
+  db:
+    image: postgres:18
+    container_name: ai_agent_execution_engine-db-1
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent_user
+      POSTGRES_PASSWORD: agent_pass
+      POSTGRES_DB: agent_engine
+    ports:
+      # Default 5432; override with POSTGRES_HOST_PORT in the root .env when
+      # another local PostgreSQL already owns 5432.
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 stores data under /var/lib/postgresql/<major>/docker, so
+      # mount the parent directory per the official image's PG18 layout.
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent_user -d agent_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - agent_net
+
+  # Optional convenience: run the backend with live reload via
+  # `docker compose --profile dev up backend`. Most development uses `uv run`.
+  backend:
+    profiles: ["dev"]
+    build:
+      context: ./backend
+    container_name: ai_agent_execution_engine-backend-1
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+asyncpg://agent_user:agent_pass@db:5432/agent_engine
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev_local_only_secret_0123456789abcdef0123456789abcdefXYZ}
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    networks:
+      - agent_net
+
+volumes:
+  pgdata:
+    # Reuse the pre-provisioned local volume if present; otherwise create it.
+    name: ai_agent_execution_engine_pgdata
+
+networks:
+  agent_net:
+    name: ai_agent_execution_engine_net

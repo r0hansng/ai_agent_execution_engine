@@ -1,0 +1,74 @@
+[project]
+name = "ai-agent-execution-engine-backend"
+version = "1.0.0"
+description = "Framework-free, fully traced AI agent execution engine (modular monolith)."
+requires-python = ">=3.13,<3.16"
+dependencies = [
+    "fastapi>=0.170.9",
+    "uvicorn[standard]>=0.58.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "email-validator>=2.4.0",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "asyncpg>=0.32.0",
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "pyjwt>=2.15.1",
+    "openai>=3.77.0",
+    "structlog>=26.1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "httpx>=0.29.0",
+    "ruff>=0.17.8",
+]
+
+# This is an application, not an importable library package.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+addopts = "-ra"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["migrations/versions", ".venv"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "ASYNC",
+    "RET", # flake8-return
+    "SIM", # flake8-simplify
+    "RUF",
+]
+ignore = [
+    "B008",   # FastAPI Depends()/Query() in argument defaults is required.
+    "E501",   # Formatter owns wrapping; long URLs/strings allowed.
+    "RUF001", # Ambiguous unicode in strings (intentional arrows in docs).
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+"app/scripts/**" = ["T201"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

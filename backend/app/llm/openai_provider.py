@@ -150,6 +150,7 @@ class OpenAIProvider(BaseLLMProvider):
         self,
         *,
         api_key: str | None = None,
+        base_url: str | None = None,
         client: AsyncOpenAI | None = None,
     ) -> None:
         if client is not None:
@@ -159,8 +160,12 @@ class OpenAIProvider(BaseLLMProvider):
         key = api_key or settings.openai_api_key
         if not key:
             raise ProviderConfigError("OPENAI_API_KEY is not configured for the OpenAI provider.")
+        resolved_base_url = (base_url or settings.openai_base_url or "").strip() or None
         # Retries are owned by app.guardrails.retry; disable SDK-level retries.
-        self._client = AsyncOpenAI(api_key=key, max_retries=0)
+        kwargs: dict[str, Any] = {"api_key": key, "max_retries": 0}
+        if resolved_base_url is not None:
+            kwargs["base_url"] = resolved_base_url
+        self._client = AsyncOpenAI(**kwargs)
 
     async def generate(
         self,

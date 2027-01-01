@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     # --- LLM ---------------------------------------------------------------
     llm_provider: Literal["openai", "fake"] = "openai"
     openai_api_key: str | None = None
+    openai_base_url: str | None = None
     openai_default_model: str = "gpt-4o-mini"
     allowed_models: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"]
